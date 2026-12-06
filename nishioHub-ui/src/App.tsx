@@ -1,3 +1,16 @@
+import AdminPlans from './pages/AdminPlans';
+import AdminPayments from './pages/AdminPayments';
+import Invoice from './pages/Invoice';
+import FinanceOrderDetails from './pages/FinanceOrderDetails';
+import Pricing from './pages/Pricing';
+import Checkout from './pages/Checkout';
+import Billing from './pages/Billing';
+import MentorEarnings from './pages/MentorEarnings';
+import AdminFinance from './pages/AdminFinance';
+import AdminRequestReviews from './pages/AdminRequestReviews';
+import AdminCommunications from './pages/AdminCommunications';
+import EmailPreferences from './pages/EmailPreferences';
+import EmailAccount from './pages/EmailAccount';
 import { StartupGate } from './components/loaders/StartupGate';
 import MentorOnboarding from './pages/MentorOnboarding';
 import MentorApplication from './pages/MentorApplication';
@@ -118,10 +131,29 @@ const App = () => (
                       <Route path="/community-events/:id" element={<PublicEventDetails />} />
                       <Route path="/partner-with-us" element={<PartnerWithUs />} />
                       <Route path="/host-an-event" element={<HostEvent />} />
+                      <Route path="/admin/request-reviews" element={<AdminRequestReviews />} />
+                      <Route path="/admin/contacts" element={<AdminInquiries />} />
                       <Route path="/admin/inquiries" element={<AdminInquiries />} />
+                      <Route path="/admin/communications" element={<AdminCommunications />} />
+                      <Route path="/email-preferences" element={<EmailPreferences />} />
+                      <Route path="/verify-email" element={<EmailAccount mode="verify" />} />
+                      <Route path="/forgot-password" element={<EmailAccount mode="forgot" />} />
+                      <Route path="/reset-password" element={<EmailAccount mode="reset" />} />
                       <Route path="/login" element={<Login />} />
                       <Route path="/register" element={<Register />} />
+                      <Route path="/pricing" element={<Pricing />} />
+                      <Route path="/checkout/:id" element={<Checkout />} />
+                      <Route path="/payments/:status" element={<Checkout />} />
+                      <Route path="/billing" element={<Billing />} />
+                      <Route path="/billing/orders/:orderId/invoices/:documentId" element={<Invoice />} />
+                      <Route path="/mentor/earnings" element={<MentorEarnings />} />
+                      <Route path="/admin/finance" element={<AdminFinance />} />
+                      <Route path="/admin/finance/payments" element={<AdminPayments />} />
+                      <Route path="/admin/finance/plans" element={<AdminPlans />} />
+                      <Route path="/admin/pricing-plans" element={<AdminPlans />} />
+                      <Route path="/admin/finance/orders/:id" element={<FinanceOrderDetails />} />
                       <Route path="/services" element={<Services />} />
+                      <Route path="/mentors" element={<Services />} />
                       <Route path="/services/:id" element={<ServiceDetailPage />} />
                       <Route path="/categories" element={<Categories />} />
                       <Route path="/categories/:slug" element={<CategoryDetail />} />

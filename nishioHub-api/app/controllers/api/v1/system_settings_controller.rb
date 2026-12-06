@@ -102,9 +102,10 @@ class Api::V1::SystemSettingsController < ApplicationController
   def test_email
     return render_error('Email is not configured on the server', :unprocessable_entity) unless SystemSetting.mail_configured?
 
-    PlatformMailer.with(user: current_user, platform_name: setting.config['platform_name']).test_email.deliver_now
+    return render_error('Test email limit reached',:too_many_requests) unless EmailRequestLimit.allow?("email-test:#{current_user.id}",limit:3)
+    EmailDelivery.record!(event:'test',recipient:current_user.email,user:current_user,key:"admin-test-#{current_user.id}-#{Time.current.to_i/60}")
     record_audit('email.test_sent', {})
-    render json: { detail: 'Test email sent to your account email address' }
+    render json: { detail: 'Test email queued to your account email address' }
   rescue Net::SMTPError, IOError, SystemCallError, Timeout::Error
     render_error('Email delivery failed. Check the server mail configuration.', :service_unavailable)
   end

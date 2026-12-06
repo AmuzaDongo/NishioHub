@@ -43,7 +43,7 @@ import { hasRole, roleName } from "@/lib/utils";
 import { MentorProfile, MentorProfileUpdate } from "@/types";
 import { Camera, Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react";
 
-const CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD"] as const;
+const CURRENCIES = ["UGX", "USD", "EUR", "GBP", "KES", "TZS", "CAD", "AUD"] as const;
 type Currency = (typeof CURRENCIES)[number];
 
 const TIMEZONES = [
@@ -79,6 +79,8 @@ const profileSchema = z.object({
   timezone: z.string().min(1, "Choose a timezone."),
   skills: z.string().min(1, "Add at least one skill."),
   accepting_bookings: z.boolean(),
+  industry: z.string().max(100),
+  mentorship_formats: z.array(z.enum(["online", "in_person", "hybrid"])).min(1, "Choose at least one format."),
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
@@ -120,6 +122,8 @@ export default function MentorSelfProfilePage() {
     defaultValues: {
       name: "",
       headline: "",
+      industry: "",
+      mentorship_formats: ["online"],
       bio: "",
       hourly_rate: 0,
       currency: "USD",
@@ -156,6 +160,8 @@ export default function MentorSelfProfilePage() {
     form.reset({
       name: data.name,
       headline: data.headline,
+      industry: data.industry || "",
+      mentorship_formats: (data.mentorship_formats || ["online"]) as ProfileFormValues["mentorship_formats"],
       bio: data.bio || "",
       hourly_rate: data.hourly_rate ?? 0,
       currency: (data.currency as Currency) || "USD",
@@ -191,6 +197,8 @@ export default function MentorSelfProfilePage() {
     const payload: MentorProfileUpdate = {
       name: values.name.trim(),
       headline: values.headline.trim(),
+      industry: values.industry.trim(),
+      mentorship_formats: values.mentorship_formats,
       bio: values.bio?.trim() || "",
       hourly_rate: values.hourly_rate,
       currency: values.currency,
@@ -392,6 +400,8 @@ export default function MentorSelfProfilePage() {
                         </FormItem>
                       )}
                     />
+                    <FormField control={form.control} name="industry" render={({field})=><FormItem><FormLabel>Industry</FormLabel><FormControl><Input {...field} placeholder="e.g. Education, Technology or Finance" maxLength={100}/></FormControl><FormDescription>Shown on your public mentor profile.</FormDescription><FormMessage/></FormItem>}/>
+                    <FormField control={form.control} name="mentorship_formats" render={({field})=><FormItem><FormLabel>Mentorship Formats</FormLabel><div className="flex flex-wrap gap-4">{([['online','Online'],['in_person','In-person'],['hybrid','Hybrid']] as const).map(([value,label])=><label className="flex items-center gap-2 text-sm" key={value}><input type="checkbox" checked={field.value.includes(value)} onChange={event=>field.onChange(event.target.checked?[...field.value,value]:field.value.filter(item=>item!==value))}/>{label}</label>)}</div><FormMessage/></FormItem>}/>
                     <FormField
                       control={form.control}
                       name="bio"

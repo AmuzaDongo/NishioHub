@@ -1,3 +1,4 @@
+import { assetUrl } from '@/lib/platform-context';
 import { PageLoader } from '@/components/loaders/PageLoader';
 import { useState } from "react";
 import { useParams, Link, useNavigate, Navigate } from "react-router-dom";
@@ -107,7 +108,7 @@ export default function ProfilePage() {
         <div className="mb-8">
           <Card className="flex flex-col md:flex-row md:items-end gap-6 p-3 overflow-hidden border border-border/60 shadow-sm bg-gradient-to-br from-background via-background to-primary/[0.04]">
             <Avatar className="h-32 w-32 border-4 border-background top-0">
-              <AvatarImage src={profileUser.profile?.profile_picture || profileUser.profile_picture || profileUser.avatar} />
+              <AvatarImage src={assetUrl(profileUser.avatar || profileUser.profile?.profile_picture || profileUser.profile_picture)} />
               <AvatarFallback>{profileUser.full_name?.charAt(0) || "?"}</AvatarFallback>
             </Avatar>
             <div className="flex-1">

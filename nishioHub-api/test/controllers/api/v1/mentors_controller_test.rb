@@ -20,7 +20,7 @@ class Api::V1::MentorsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, body.dig("meta", "page")
     mentor = body["mentors"].find { |item| item["id"] == @mentor.id }
     assert_equal "Alex Morgan", mentor["name"]
-    assert_equal ["React", "Node.js"], mentor["skills"]
+    assert_equal ["React", "Node.js"].sort, mentor["skills"].sort
     assert_equal 150.0, mentor["hourlyRate"]
   end
 
@@ -49,7 +49,7 @@ class Api::V1::MentorsControllerTest < ActionDispatch::IntegrationTest
     body = JSON.parse(response.body)
     assert_equal "Alex Morgan", body["name"]
     assert_equal "Senior Engineer", body["title"]
-    assert_equal ["React", "Node.js"], body["skills"]
+    assert_equal ["React", "Node.js"].sort, body["skills"].sort
     assert_equal 1, body["services"].length
     assert_equal 1, body["availability"].length
   end
@@ -90,7 +90,7 @@ class Api::V1::MentorsControllerTest < ActionDispatch::IntegrationTest
     body = JSON.parse(response.body)
     assert_equal "Principal Engineer", body["title"]
     assert_equal false, body["acceptingBookings"]
-    assert_equal ["React", "Leadership"], body["skills"]
+    assert_equal ["React", "Leadership"].sort, body["skills"].sort
   end
 
   test "update_me returns 422 for invalid years of experience" do

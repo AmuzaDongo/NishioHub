@@ -4,7 +4,7 @@ class Api::V1::Me::MentorProfilesController < ApplicationController
 
   ALLOWED_KEYS = %w[
     name headline title bio about hourly_rate currency languages
-    years_of_experience timezone skills accepting_bookings is_published
+    years_of_experience timezone skills accepting_bookings is_published industry mentorship_formats
   ].freeze
   AVATAR_TYPES = %w[image/jpeg image/png image/webp].freeze
   AVATAR_MAX_SIZE = 5.megabytes
@@ -98,6 +98,8 @@ class Api::V1::Me::MentorProfilesController < ApplicationController
 
   def profile_attributes(payload)
     attributes = {}
+    attributes[:industry] = payload["industry"] if payload.key?("industry")
+    attributes[:mentorship_formats] = payload["mentorship_formats"] if payload.key?("mentorship_formats")
 
     attributes[:title] = payload["headline"] if payload.key?("headline")
     attributes[:title] = payload["title"] if payload.key?("title")

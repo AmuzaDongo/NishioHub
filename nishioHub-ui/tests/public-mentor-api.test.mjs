@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+const calls=[];
+globalThis.__publicMentorApi={get:async path=>{calls.push({path});return{data:{id:42}}},post:async(path,body)=>{calls.push({path,body});return{data:{id:5}}}};
+let code=ts.transpileModule(readFileSync(new URL('../src/lib/public-mentor-api.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ES2022}}).outputText.replace("import api from './axios';",'const api=globalThis.__publicMentorApi;').replace('import api from "./axios";','const api=globalThis.__publicMentorApi;');
+const api=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+assert.equal((await api.getPublicMentor(42)).id,42);assert.deepEqual(calls.pop(),{path:'/mentors/42'});
+const now=Date.parse('2026-12-01T10:00:00Z');
+const slots=[{id:1,starts_at:'2026-12-01T09:00:00Z',ends_at:'2026-12-01T11:00:00Z'},{id:2,starts_at:'2026-12-02T09:00:00Z',ends_at:'2026-12-02T09:30:00Z'},{id:3,starts_at:'2026-12-02T10:00:00Z',ends_at:'2026-12-02T11:00:00Z'}];
+assert.deepEqual(api.sessionSlots(slots,60,now).map(slot=>slot.id),[3]);
+await api.bookMentorSession({id:7,duration:60},slots[2]);assert.deepEqual(calls.pop(),{path:'/bookings',body:{service_id:7,availability_slot_id:3,scheduled_at:slots[2].starts_at}});
+delete globalThis.__publicMentorApi;
+console.log('PASS: direct public profile lookup, duration-aware future slot selection and server-priced booking payload');

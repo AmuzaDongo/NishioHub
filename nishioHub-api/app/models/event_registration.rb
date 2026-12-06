@@ -1,4 +1,9 @@
 class EventRegistration < ApplicationRecord
+  after_save do
+    if previously_new_record? || saved_change_to_status?
+      EmailDelivery.record!(event:status=='registered' ? 'event_registered' : 'event_cancelled',recipient:user.email,user:user,source:self,key:"event-registration-#{id}-#{status}-#{updated_at.to_f}")
+    end
+  end
   attr_accessor :attendance_explicit
   validates :user_id, uniqueness: { scope: :event_id }
   validates :attendance_status, inclusion: { in: %w[unrecorded present absent] }

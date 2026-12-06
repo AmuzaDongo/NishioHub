@@ -13,6 +13,8 @@ class MentorSelfSerializer
       user_id: @user.id,
       name: @user.full_name,
       headline: @profile.title,
+      industry: @profile.industry,
+      mentorship_formats: @profile.mentorship_formats,
       bio: @profile.bio,
       hourly_rate: @profile.hourly_rate&.to_f,
       currency: @profile.currency,

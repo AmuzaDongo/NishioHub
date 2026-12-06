@@ -1,5 +1,5 @@
 class MentorProfile < ApplicationRecord
-  CURRENCIES = %w[USD EUR GBP CAD AUD].freeze
+  CURRENCIES = %w[UGX USD EUR GBP KES TZS CAD AUD].freeze
   AVATAR_CONTENT_TYPES = %w[image/jpeg image/png image/webp].freeze
   AVATAR_MAX_SIZE = 5.megabytes
 
@@ -18,6 +18,13 @@ class MentorProfile < ApplicationRecord
   validate :timezone_is_valid
   validate :avatar_content_type
   validate :avatar_size
+
+  validates :industry, length: {maximum: 100}, allow_blank: true
+  validate do
+    unless mentorship_formats.is_a?(Array) && mentorship_formats.any? && mentorship_formats.uniq == mentorship_formats && (mentorship_formats - %w[online in_person hybrid]).empty?
+      errors.add(:mentorship_formats, 'must contain online, in_person or hybrid formats')
+    end
+  end
 
   private
 

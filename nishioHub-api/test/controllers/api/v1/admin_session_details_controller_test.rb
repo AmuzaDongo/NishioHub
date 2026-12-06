@@ -12,7 +12,7 @@ class Api::V1::AdminSessionDetailsControllerTest < ActionDispatch::IntegrationTe
     @mentee = create_mentee
     @other = create_mentee(email: 'session-details-second@example.test')
     @service = create_service(mentor: @mentor)
-    @booking = create_booking(service: @service, mentor: @mentor, mentee: @mentee, status: 'completed', scheduled_at: 2.hours.ago)
+    @booking = create_booking(service: @service, mentor: @mentor, mentee: @mentee, status: 'completed', payment_status: 'completed', scheduled_at: 2.hours.ago)
     @booking.booking_participants.create!(user: @other)
     @root = "/api/v1/admin/sessions/#{@booking.id}"
     @headers = auth_headers(@admin)

@@ -14,6 +14,7 @@ class UserSerializer
       phone_number: @user.phone_number,
       avatar: @user.avatar_url,
       is_active: @user.is_active,
+      is_verified: @user.is_verified,
       roles: @user.effective_roles.map { |role| RoleSerializer.new(role).as_json },
       management_permissions: @user.platform_admin? ? Administration::PERMISSIONS.keys.select { |permission| @user.management_permission?(permission) } : [],
       role: @user.role ? RoleSerializer.new(@user.role).as_json : nil

@@ -103,7 +103,7 @@ export default function MessagesPage() {
   const chooseContact = (person: ChatPerson) => setSelectedPeople(current => current.some(item => item.id === person.id) ? current.filter(item => item.id !== person.id) : groupMode ? [...current, person].slice(0, 29) : [person]);
   const download = async (message: ChatMessage, attachment: ChatAttachment) => { setDownloadId(message.id); try { saveDownload(await downloadChatAttachment(attachment.download_path), attachment.filename); } catch { toast.error("Could not download this attachment. Please try again."); } finally { setDownloadId(null); } };
   const submitMessage = () => { if (!id || send.isPending || (!draft.text.trim() && !draft.file)) return; send.mutate({ id, content: draft.text.trim(), attachment: draft.file, nonce: draft.nonce || crypto.randomUUID() }); };
-  const loadEarlier = async () => { const height = scrollRef.current?.scrollHeight || 0, top = scrollRef.current?.scrollTop || 0; await messageQuery.fetchNextPage(); requestAnimationFrame(() => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight - height + top; }); };
+  const loadEarlier = async () => { const height = scrollRef.current?.scrollHeight || 0, top = scrollRef.current?.scrollTop || 0; await messageQuery.fetchNextPage(); requestAnimationFrame(() => { if (scrollRef.current) scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight - height + top, behavior: "instant" }); }); };
   function renderMessage(message: ChatMessage, index: number) {
     const own = message.sender_id === Number(user!.id);
     const sender = conversation?.members.find(person => person.id === message.sender_id);

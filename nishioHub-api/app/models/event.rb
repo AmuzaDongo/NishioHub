@@ -91,7 +91,8 @@ class Event < ApplicationRecord
   def notify_event_changes
     return unless saved_change_to_status? || saved_change_to_starts_at? || saved_change_to_ends_at?
     return unless status == 'cancelled' || status == 'published'
-    event_registrations.where(status: 'registered').includes(:user).each do |r|
+    event_registrations.where(status: 'registered').includes(:user).find_each do |r|
+      EmailDelivery.record!(event:'event_updated',recipient:r.user.email,user:r.user,source:r,key:"event-updated-#{id}-#{lock_version}-#{r.user_id}")
       Notification.deliver(user: r.user, source_key: "event-#{id}-update-#{lock_version}", title: status == 'cancelled' ? 'Event Cancelled' : 'Event Updated',
         message: "#{title} #{status == 'cancelled' ? 'has been cancelled.' : 'has updated event details. Check the event for its schedule.'}", category: 'events', topic: 'events', icon: 'calendar', href: "/events?event=#{id}")
     end

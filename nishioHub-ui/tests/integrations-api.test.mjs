@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
+const calls=[];
+globalThis.__integrationApi={get:async(path,options)=>{calls.push({method:'get',path,options});return{data:{items:[]}}},post:async(path,body)=>{calls.push({method:'post',path,body});return{data:{detail:'queued'}}},patch:async(path,body)=>{calls.push({method:'patch',path,body});return{data:{}}},delete:async(path,options)=>{calls.push({method:'delete',path,options});return{data:{}}}};
+let code=ts.transpileModule(readFileSync(new URL('../src/lib/admin-integrations-api.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ES2022}}).outputText;
+code=code.replace("import api from './axios';",'const api=globalThis.__integrationApi;');
+const client=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const item={key:'mailtrap',lock_version:4};
+await client.getIntegrations('Mailtrap','communication');assert.deepEqual(calls.pop(),{method:'get',path:'/admin/integrations',options:{params:{q:'Mailtrap',category:'communication'}}});
+await client.checkIntegration(item);assert.deepEqual(calls.pop(),{method:'post',path:'/admin/integrations/mailtrap/check',body:{lock_version:4}});
+for(const action of ['pause','resume']){await client.integrationStatus(item,action);assert.deepEqual(calls.pop(),{method:'post',path:'/admin/integrations/mailtrap/status',body:{action_name:action,lock_version:4}})}
+await client.testMailtrapIntegration();assert.deepEqual(calls.pop(),{method:'post',path:'/admin/integrations/mailtrap/test-email',body:undefined});
+await client.disconnectIntegration(item);assert.deepEqual(calls.pop(),{method:'delete',path:'/admin/integrations/mailtrap',options:{params:{lock_version:4}}});
+await client.getIntegrationLogs(2,'mailtrap','error');assert.deepEqual(calls.pop(),{method:'get',path:'/admin/integrations/logs',options:{params:{page:2,provider:'mailtrap',outcome:'error'}}});
+const definition={provider_key:'school_tools',name:'School Tools',category:'productivity',label:'School tools',description:'Example connector',docs_url:'https://example.test/docs',fields:[{key:'api_key',label:'API Key',secret:true,required:true}]};
+await client.registerIntegration(definition);assert.deepEqual(calls.pop(),{method:'post',path:'/admin/integrations',body:{definition}});
+await client.saveIntegration(item,{smtp_password:'replacement'},'sandbox');assert.deepEqual(calls.pop(),{method:'patch',path:'/admin/integrations/mailtrap',body:{integration:{credentials:{smtp_password:'replacement'},environment:'sandbox',lock_version:4}}});
+delete globalThis.__integrationApi;
+console.log('PASS: integration filtering, optimistic locks, Mailtrap own-address tests, pause/resume, disable and paginated logs');

@@ -1,0 +1,19 @@
+.pricing-workspace.system-shell { background:linear-gradient(115deg,#fff,#f4f7ff); color:#091631; }
+.pricing-workspace .system-header { border-color:#e1e8f3; box-shadow:0 1px 5px #183c6510; }
+.pricing-workspace .system-header>a:first-child { align-self:stretch; display:flex; align-items:center; background:#123c76; padding-left:18px; }
+.pricing-workspace .system-header>a:first-child img { filter:brightness(0) invert(1); }
+.pricing-workspace .system-sidebar { background:linear-gradient(155deg,#123b74,#071f48); border-color:#244c7e; }
+.pricing-workspace .system-sidebar nav>.active { background:linear-gradient(#287aff,#0855df); box-shadow:inset 0 0 2px #77abff; }
+.pricing-workspace .system-sidebar nav svg { stroke-width:1.8; }
+.pricing-workspace .system-admin-badge { background:#ffffff0b; }
+.pricing-workspace .system-admin-promo { display:none; }
+.pricing-workspace .system-main { padding:22px 22px 30px; }
+.pricing-workspace .system-search { border-color:#b8c9e0; }
+.pricing-workspace .system-search svg { color:#163f7a; }
+.pricing-workspace .finance-subnav a { padding-left:34px; font-size:12px; min-height:35px; }
+@media(max-width:700px){.pricing-workspace .system-main{padding:18px 12px}.pricing-workspace .system-header>a:first-child{background:transparent}.pricing-workspace .system-header>a:first-child img{filter:none}}
+
+.pricing-workspace .system-sidebar>a.active {background:linear-gradient(#287aff,#0855df);}
+
+@media(min-width:701px){.pricing-workspace .system-header{padding:0 22px 0 0;gap:22px}.pricing-workspace .system-header>a:first-child{width:256px;height:74px;padding-left:24px}}
+@media(min-width:701px) and (max-width:1250px){.pricing-workspace .system-header>a:first-child{width:225px}}

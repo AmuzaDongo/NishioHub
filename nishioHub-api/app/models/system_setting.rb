@@ -37,7 +37,7 @@ class SystemSetting < ApplicationRecord
   end
 
   def self.mail_configured?
-    Rails.env.test? || ENV['SMTP_ADDRESS'].present? && ENV['MAIL_FROM'].present?
+    MailIdentity.configured?
   end
 
   private

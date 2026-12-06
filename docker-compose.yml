@@ -18,7 +18,7 @@ services:
     image: nishiohub-api:${RELEASE_SHA:-local}
     build: ./nishioHub-api
     restart: unless-stopped
-    environment:
+    environment: &api_environment
       RAILS_ENV: production
       RACK_ENV: production
       RAILS_LOG_TO_STDOUT: 'true'
@@ -35,12 +35,28 @@ services:
       FRONTEND_URL: https://nishiohub.com
       API_PUBLIC_URL: https://api.nishiohub.com
       CORS_ORIGINS: https://nishiohub.com,https://www.nishiohub.com
-      SMTP_ADDRESS: ${SMTP_ADDRESS:-}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USERNAME: ${SMTP_USERNAME:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_DOMAIN: ${SMTP_DOMAIN:-nishiohub.com}
-      MAIL_FROM: ${MAIL_FROM:-support@nishiohub.com}
+      APP_HOST: nishiohub.com
+      PAYMENT_GATEWAY: pesapal
+      PAYMENT_MODE: ${PAYMENT_MODE:-sandbox}
+      PAYMENT_DEFAULT_CURRENCY: UGX
+      PESAPAL_CONSUMER_KEY: ${PESAPAL_CONSUMER_KEY:-}
+      PESAPAL_CONSUMER_SECRET: ${PESAPAL_CONSUMER_SECRET:-}
+      PESAPAL_IPN_ID: ${PESAPAL_IPN_ID:-}
+      PESAPAL_CALLBACK_URL: ${PESAPAL_CALLBACK_URL:-}
+      PESAPAL_IPN_URL: ${PESAPAL_IPN_URL:-}
+      PESAPAL_CANCELLATION_URL: ${PESAPAL_CANCELLATION_URL:-}
+      APP_NAME: NishioHub
+      APP_ENV: ${APP_ENV:-production}
+      MAILTRAP_SMTP_HOST: ${MAILTRAP_SMTP_HOST:-}
+      MAILTRAP_SMTP_PORT: ${MAILTRAP_SMTP_PORT:-587}
+      MAILTRAP_SMTP_USERNAME: ${MAILTRAP_SMTP_USERNAME:-}
+      MAILTRAP_SMTP_PASSWORD: ${MAILTRAP_SMTP_PASSWORD:-}
+      MAILTRAP_WEBHOOK_SIGNING_SECRET: ${MAILTRAP_WEBHOOK_SIGNING_SECRET:-}
+      MAILER_FROM_NAME: NishioHub
+      MAILER_FROM_EMAIL: info@nishiohub.com
+      MAILER_INFO_EMAIL: info@nishiohub.com
+      MAILER_SUPPORT_EMAIL: support@nishiohub.com
+      MAILER_REPLY_TO: support@nishiohub.com
     volumes:
       - api_storage:/app/storage
       - api_uploads:/app/public/uploads
@@ -54,6 +70,25 @@ services:
       start_period: 30s
       retries: 12
     expose: ['3000']
+  worker:
+    image: nishiohub-api:${RELEASE_SHA:-local}
+    restart: unless-stopped
+    init: true
+    command: [bundle, exec, ruby, bin/jobs]
+    stop_grace_period: 45s
+    environment: *api_environment
+    volumes:
+      - api_storage:/app/storage
+      - api_uploads:/app/public/uploads
+      - profile_uploads:/app/public/media/profiles
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, bundle, exec, ruby, bin/rails, runner, "exit(SolidQueue::Process.where(kind: 'Worker').where(last_heartbeat_at: 2.minutes.ago..).exists? ? 0 : 1)"]
+      interval: 30s
+      timeout: 15s
+      start_period: 45s
+      retries: 4
   ui:
     image: nishiohub-ui:${RELEASE_SHA:-local}
     build:

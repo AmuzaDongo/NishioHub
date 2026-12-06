@@ -1,4 +1,7 @@
 import { PageLoader } from '@/components/loaders/PageLoader';
+import { createOrder } from '@/lib/billing-api';
+import { toast } from 'sonner';
+import { operationError } from '@/components/admin/dashboard-operations';
 import { BookingSessionContent } from '@/components/booking-session-content';
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
@@ -32,6 +35,7 @@ export default function BookingsPage() {
   const { getBookingsForUser, getServiceById, getMentorById, cancelBooking, isLoading } = useServices();
   const navigate = useNavigate();
   const { getOrCreateConversation } = useMessaging();
+  const [billingBusy,setBillingBusy]=useState(false);
   const [activeTab, setActiveTab] = useState<"upcoming" | "past">("upcoming");
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
@@ -170,13 +174,14 @@ export default function BookingsPage() {
             
             <div className="lg:w-48 flex flex-col">
               <div className="text-center mb-4">
-                <div className="text-2xl font-bold">${price}</div>
+                <div className="text-2xl font-bold">{new Intl.NumberFormat('en-UG',{style:'currency',currency:booking?.currency||'UGX'}).format(price)}</div>
                 <div className="text-sm text-muted-foreground">
                   {isPastBooking && status === "completed" ? "Completed" : "Total Price"}
                 </div>
               </div>
               
               <div className="mt-auto space-y-2">
+                {!isPastBooking&&price>0&&booking?.paymentStatus==='pending'&&Number(booking.menteeId)===Number(user.id)&&<Button disabled={billingBusy} onClick={async()=>{if(billingBusy)return;setBillingBusy(true);try{const order=await createOrder('booking',Number(bookingId),crypto.randomUUID());navigate(`/checkout/${order.id}`)}catch(error){toast.error(operationError(error))}finally{setBillingBusy(false)}}}>{billingBusy?'Preparing…':'Review & Pay'}</Button>}
                 {!isPastBooking && status !== "cancelled" && (
                   <>
                     <Button className="w-full" variant="outline" asChild>

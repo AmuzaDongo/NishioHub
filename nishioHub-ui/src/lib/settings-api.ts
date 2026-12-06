@@ -12,8 +12,8 @@ export interface AccountPreferences {
 export interface SettingsProfile { full_name: string; email: string; phone_number: string; school: string; grade: string; bio: string }
 export interface EditableSettingsProfile {full_name?:string;email?:string;phone_number?:string;school?:string;grade?:string;bio?:string;location?:string;website?:string;current_password?:string;title?:string;years_of_experience?:number;hourly_rate?:number|null;languages?:string[];skills?:string[]}
 export interface SettingsWorkspace {
-  user: { id: number; full_name: string; email: string; phone_number: string; avatar: string | null; is_active: boolean; bio?:string|null;location?:string|null;website?:string|null;roles?:{id:number;name:string}[];management_permissions?:string[]; role: { id: number; name: string } | null };
-  profile: { school: string; grade: string; bio: string };
+  user: { id: number; full_name: string; email: string; phone_number: string; avatar: string | null; is_active: boolean; is_verified: boolean; bio?:string|null;location?:string|null;website?:string|null;roles?:{id:number;name:string}[];management_permissions?:string[]; role: { id: number; name: string } | null };
+  profile: { birth_date?:string|null; school: string; grade: string; bio: string };
   professional?:{title:string;years_of_experience:number;hourly_rate:number|null;currency:string;skills:string[];languages:string[]}|null;
   preferences: AccountPreferences;
   notifications: NotificationPreferences;
@@ -28,3 +28,5 @@ export const exportAccountData = async () => (await api.get<Blob>("/me/settings/
 export const deactivateAccount = async (account: { current_password: string; confirmation: string }) => (await api.post("/me/settings/deactivate", { account })).data;
 
 export const removeSettingsAvatar=async()=>(await api.delete<SettingsWorkspace>('/me/settings/avatar')).data;
+
+export const resendAccountVerification=async()=>(await api.post<{detail:string}>('/auth/resend-verification')).data;

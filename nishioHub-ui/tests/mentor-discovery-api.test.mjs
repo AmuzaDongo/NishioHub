@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+const calls=[];
+globalThis.__mentorApi=Object.fromEntries(['get','put','delete'].map(method=>[method,async(path,options)=>{calls.push({method,path,options});return {data:{mentor_ids:[42]}}}]));
+let code=ts.transpileModule(readFileSync(new URL('../src/lib/mentor-discovery-api.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ES2022}}).outputText;
+code=code.replace("import api from './axios';",'const api=globalThis.__mentorApi;').replace('import api from "./axios";','const api=globalThis.__mentorApi;');
+const api=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const filters={q:'Education',skill:'Teaching',industry:'Education',experience:'6_10',formats:'online,hybrid',availability:'this_week',sort:'experience',page:2};
+await api.getMentorDiscovery(filters);assert.deepEqual(calls.pop(),{method:'get',path:'/mentors',options:{params:{...filters,per_page:8}}});
+assert.deepEqual(await api.getSavedMentors(),{mentor_ids:[42]});assert.equal(calls.pop().path,'/me/mentor-bookmarks');
+await api.saveMentor(42,true);assert.deepEqual(calls.pop(),{method:'put',path:'/me/mentor-bookmarks/42',options:undefined});
+await api.saveMentor(42,false);assert.deepEqual(calls.pop(),{method:'delete',path:'/me/mentor-bookmarks/42',options:undefined});
+delete globalThis.__mentorApi;
+console.log('PASS: server mentor search/filter/sort/pagination payloads and persistent save/unsave API');

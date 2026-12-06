@@ -38,7 +38,14 @@ class PlatformResource < ApplicationRecord
   def self.accessible_to(user)
     scope = kept.where(published: true, archived: false)
     return scope if user.platform_admin? && user.management_permission?('dashboard.read')
-    programs = ProgramMembership.active.where(user: user).pluck(:platform_program_id)
+    unless Payments::Policy.entitled?(user,'premium_resources')
+      paid_offerings=Billing::Order.where(beneficiary:user,status:'paid',source_type:'Billing::Offering').select(:source_id)
+      unpaid=Billing::Offering.where(source_type:'PlatformResource',published:true).where('amount > 0').where.not(id:paid_offerings).select(:source_id)
+      scope=scope.where.not(id:unpaid)
+    end
+    paid_offerings=Billing::Order.where(beneficiary:user,status:'paid',source_type:'Billing::Offering').select(:source_id)
+    unpaid_programs=Billing::Offering.where(source_type:'PlatformProgram',published:true).where('amount > 0').where.not(id:paid_offerings).select(:source_id)
+    programs = ProgramMembership.active.where(user: user).where.not(platform_program_id:unpaid_programs).pluck(:platform_program_id)
     mentored = ProgramMentorAssignment.active.where(user: user).pluck(:platform_program_id)
     scope.where("visibility = 'platform' OR (visibility = 'program' AND (platform_program_id IN (:programs) OR platform_program_id IN (:mentored) OR id IN (SELECT platform_resource_id FROM resource_program_shares WHERE platform_program_id IN (:programs) OR platform_program_id IN (:mentored))))", programs: programs, mentored: mentored)
   end

@@ -708,7 +708,7 @@ function HostEventPage() {
             requestAnimationFrame(() =>
               form.current?.scrollIntoView({
                 block: "start",
-                behavior: "smooth",
+                behavior: "auto",
               }),
             );
           }}

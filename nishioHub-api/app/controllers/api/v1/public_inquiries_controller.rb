@@ -7,7 +7,8 @@ class Api::V1::PublicInquiriesController < ApplicationController
   def create
     source=params.require(:inquiry)
     raise Administration::Rejected.new('Inquiry must be an object',:unprocessable_entity) unless source.is_a?(ActionController::Parameters)
-    inquiry=PublicInquiry.new(source.permit(:name,:email,:subject,:message,:category))
+    return render_error('Unable to accept this request',:unprocessable_entity) if source[:website].present?
+    inquiry=PublicInquiry.new(source.permit(:name,:email,:phone_number,:subject,:message,:category))
     raise Administration::Rejected.new('Use the event hosting request form to request an event.',:unprocessable_entity) if inquiry.category=='event_hosting'
     persist_inquiry(inquiry)
   end
@@ -32,6 +33,7 @@ class Api::V1::PublicInquiriesController < ApplicationController
     program=PlatformProgram.active.find(params[:id])
     source=params.require(:inquiry)
     raise Administration::Rejected.new('Inquiry must be an object',:unprocessable_entity) unless source.is_a?(ActionController::Parameters)
+    return render_error('Unable to accept this request',:unprocessable_entity) if source[:website].present?
     interest=source[:interest_type]
     raise Administration::Rejected.new('Choose individual or school interest',:unprocessable_entity) if source.key?(:interest_type)&&!%w[individual school].include?(interest)
     fields=source.permit(:name,:email,:message,:submission_key).to_h
@@ -45,10 +47,16 @@ class Api::V1::PublicInquiriesController < ApplicationController
     page=params.fetch(:page,'1').to_s
     raise Administration::Rejected.new('Choose a valid page',:unprocessable_entity) unless page.match?(/\A[1-9]\d{0,3}\z/)
     scope=PublicInquiry.includes(:event,:reviewer).order(created_at: :desc,id: :desc)
-    render json:{items:scope.offset((page.to_i-1)*20).limit(20).map{|item|EventHostingWorkflow.serialize(item)},total:scope.count}
+    scope=scope.merge(PublicInquiry.for_staff(current_user))
+    items=scope.offset((page.to_i-1)*20).limit(20).to_a
+    if current_user.super_admin? && items.any?{|item|item.restricted_contact?}
+      items.select{|item|item.restricted_contact?}.each{|item|Administration.audit!(current_user,'safeguarding.inquiry_viewed',item,{})}
+    end
+    render json:{items:items.map{|item|EventHostingWorkflow.serialize(item)},total:scope.count}
   end
   def update
-    inquiry=PublicInquiry.find(params[:id]);value=params[:reviewed]
+    inquiry=PublicInquiry.for_staff(current_user).find(params[:id]);value=params[:reviewed]
+    raise Administration::Rejected, 'Restricted inquiry' if inquiry.restricted_contact? && !current_user.super_admin?
     raise Administration::Rejected.new('Use the event request decision actions.',:unprocessable_entity) if inquiry.category=='event_hosting'
     raise Administration::Rejected.new('Reviewed must be true or false',:unprocessable_entity) unless [true,false].include?(value)
     Administration.transaction do
@@ -63,7 +71,7 @@ class Api::V1::PublicInquiriesController < ApplicationController
     source=params.require(:review)
     raise Administration::Rejected.new('Review must be an object',:unprocessable_entity) unless source.is_a?(ActionController::Parameters)
     data=source.permit(:decision,:note,:lock_version,event:%i[starts_at ends_at format location capacity]).to_h
-    inquiry=EventHostingWorkflow.review!(current_user,PublicInquiry.find(params[:id]),data)
+    inquiry=EventHostingWorkflow.review!(current_user,PublicInquiry.for_staff(current_user).find(params[:id]),data)
     render json:EventHostingWorkflow.serialize(inquiry)
   end
 

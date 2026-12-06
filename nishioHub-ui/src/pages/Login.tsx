@@ -31,6 +31,7 @@ export default function Login() {
   const [params] = useSearchParams();
   const returnTo = safeAuthReturn(params.get("return_to"));
   const [isLoading, setIsLoading] = useState(false);
+  const [resending, setResending] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -82,7 +83,7 @@ export default function Login() {
             </p>
           </div>
 
-          {authError && <div className="mb-5 rounded-lg bg-red-50 p-4 text-sm text-red-800" role="alert"><p>{authError}</p>{/verify/i.test(authError) && <Button type="button" variant="outline" className="mt-3" onClick={async () => { try { const result = await api.post('/auth/resend-verification', { email: form.getValues('email'), password: form.getValues('password') }); toast({ title: result.data.detail }); } catch { toast({ title: 'Could not send verification email. Check your credentials and try again.', variant: 'destructive' }); } }}>Resend Verification Email</Button>}</div>}
+          {authError && <div className="mb-5 rounded-lg bg-red-50 p-4 text-sm text-red-800" role="alert"><p>{authError}</p>{/verify/i.test(authError) && <Button type="button" variant="outline" className="mt-3" disabled={resending} onClick={async () => { if(resending)return; setResending(true); try { const result = await api.post('/auth/resend-verification', { email: form.getValues('email'), password: form.getValues('password') }); toast({ title: result.data.detail }); } catch { toast({ title: 'Could not send verification email. Check your credentials and try again.', variant: 'destructive' }); } finally {setResending(false)} }}>{resending?'Queuing…':'Resend Verification Email'}</Button>}</div>}
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               <FormField

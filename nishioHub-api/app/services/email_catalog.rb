@@ -1,0 +1,45 @@
+module EmailCatalog
+  # Fixed server-side templates only. Bodies and user-generated message text are never stored in email logs.
+  EVENTS={
+    'welcome'=>['general','Welcome to NishioHub','Your account is ready. Complete your profile to begin your learning journey.','/profile'],
+    'verification'=>['account','Verify your NishioHub email','Confirm your email address. This link expires in 30 minutes.','/verify-email'],
+    'password_reset'=>['support','Reset your NishioHub password','Use the secure link to choose a new password. This link expires in 30 minutes.','/reset-password'],
+    'password_changed'=>['security','Your NishioHub password changed','Your password was changed. If you did not make this change, contact support immediately.','/contact?category=support'],
+    'email_changed'=>['security','Your NishioHub email changed','Your account email was changed. Contact support if you did not make this change.','/contact?category=support'],
+    'activated'=>['account','NishioHub account activated','Your account is active. Sign in to continue.','/login'],
+    'suspended'=>['security','NishioHub account status updated','Your account access has changed. Contact support for assistance.','/contact?category=support'],
+    'mentor_submitted'=>['mentorship','Mentor application received','Your application has been received. View its status securely on the platform.','/mentor/application'],
+    'mentor_changes_requested'=>['mentorship','Mentor application update requested','Our team has requested an update. View the request securely on the platform.','/mentor/application'],
+    'mentor_approved'=>['mentorship','Mentor application approved','Your mentor application has been approved. Continue your onboarding on the platform.','/mentor/application'],
+    'mentor_rejected'=>['mentorship','Mentor application decision available','A decision is available. Sign in to review your application.','/mentor/application'],
+    'program_enrolled'=>['programs','Program enrollment confirmed','Your program enrollment is confirmed. Sign in to see your program.','/dashboard'],
+    'program_completed'=>['programs','Program completed','Your program completion has been recorded. Sign in to view your progress.','/my-achievements'],
+    'event_registered'=>['events','Event registration confirmed','Your event registration is confirmed. Sign in to view event details and your registration.','/events'],
+    'event_cancelled'=>['events','Event registration updated','Your event registration has been cancelled. Sign in to review your events.','/events'],
+    'event_updated'=>['events','Your event was updated','An event you registered for has changed. Review its current status and schedule on the platform.','/events'],
+    'certificate'=>['learning','Your certificate is available','Your course completion certificate is available. Sign in to view and download it.','/my-achievements'],
+    'milestone'=>['achievements','Goal milestone completed','A goal milestone has been recorded as complete. Sign in to view your progress.','/my-goals'],
+    'achievement'=>['achievements','Achievement available','An achievement is available in your account. Sign in to view it.','/my-achievements'],
+    'payment_initiated'=>['general','Payment checkout ready','Sign in to review your billing records securely.','/billing'],
+    'payment_confirmed'=>['general','Payment confirmed','Sign in to review your billing records securely.','/billing'],
+    'payment_failed'=>['general','Payment was not completed','Sign in to review your billing records securely.','/billing'],
+    'payment_reversed'=>['general','Payment reversed','Sign in to review your billing records securely.','/billing'],
+    'subscription_activated'=>['general','Membership activated','Sign in to review your billing records securely.','/billing'],
+    'subscription_renewal'=>['general','Membership renewal reminder','Sign in to review your billing records securely.','/billing'],
+    'subscription_expired'=>['general','Membership expired','Sign in to review your billing records securely.','/billing'],
+    'refund_requested'=>['general','Refund request received','Sign in to review your billing records securely.','/billing'],
+    'payout_updated'=>['general','Payout status updated','Sign in to review your billing records securely.','/billing'],
+    'inquiry_reply'=>['support','Reply to your NishioHub inquiry','Our team has replied to your inquiry.','/contact'],
+    'inquiry_received'=>['general','Your inquiry has been received','Thank you for contacting us. Our team will review your inquiry. Keep the reference below for follow-up.','/contact'],
+    'inquiry_staff'=>['general','New NishioHub inquiry','A new inquiry is ready for authorized staff review. Open the secure platform; sensitive details are not included in this email.','/admin/inquiries'],
+    'inquiry_approved'=>['events','Event hosting request approved','Your event hosting request was approved. Sign in to review the details.','/host-an-event'],
+    'inquiry_rejected'=>['events','Event hosting decision available','A decision is available for your event hosting request. Sign in to review it.','/host-an-event'],
+    'session_updated'=>['mentorship','Your mentorship session was updated','A session update is available. Sign in to review its date, time and current status.','/bookings'],
+    'reminder'=>['mentorship','Upcoming NishioHub activity','An activity you opted to hear about starts soon. Sign in to review its details.','/notifications'],
+    'assignment'=>['mentorship','Mentor assignment updated','Your mentor assignment has changed. Sign in to review it securely.','/dashboard'],
+    'test'=>['general','NishioHub email delivery test','This test checks your email configuration. No account information is included.','/'],
+    'notification'=>['general','NishioHub account update','An update is available in your account. Sign in to view it securely.','/notifications']
+  }.freeze
+  ESSENTIAL=%w[payment_initiated payment_confirmed payment_failed payment_reversed subscription_activated subscription_renewal subscription_expired refund_requested payout_updated inquiry_reply event_updated certificate session_updated assignment welcome verification password_reset password_changed email_changed activated suspended mentor_submitted mentor_changes_requested mentor_approved mentor_rejected program_enrolled program_completed event_registered event_cancelled inquiry_received inquiry_staff inquiry_approved inquiry_rejected test].freeze
+  def self.fetch(event) = EVENTS.fetch(event)
+end

@@ -34,6 +34,13 @@ if os.environ.get('FAIL')=='activation' and os.environ.get('RELEASE_SHA')=='a'*4
   args=[c[2] for c in calls]
   self.assertLess(next(i for i,a in enumerate(args) if 'pg_dump' in a),next(i for i,a in enumerate(args) if 'db:migrate' in a))
   self.assertEqual(2,sum(c[0]=='curl' for c in calls))
+ def test_worker_starts_with_release_and_old_release_rollback_does_not_require_worker(self):
+  result,base,calls=self.run_deploy()
+  self.assertEqual(0,result.returncode,result.stderr)
+  self.assertTrue(any('up' in c[2] and 'api' in c[2] and 'worker' in c[2] and c[1]==NEW for c in calls))
+  result,base,calls=self.run_deploy('activation')
+  self.assertTrue(any('stop' in c[2] and 'worker' in c[2] and c[1]==NEW for c in calls))
+  self.assertTrue(any('up' in c[2] and 'api' in c[2] and 'worker' not in c[2] and c[1]==OLD for c in calls))
  def test_build_failure_does_not_migrate_or_activate(self):
   result,base,calls=self.run_deploy('build');self.assertNotEqual(0,result.returncode)
   self.assertFalse(any('db:migrate' in c[2] for c in calls));self.assertEqual(OLD,(base/'.deployed-sha').read_text())

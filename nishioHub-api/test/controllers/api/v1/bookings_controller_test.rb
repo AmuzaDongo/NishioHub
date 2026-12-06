@@ -85,6 +85,7 @@ class Api::V1::BookingsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "mentor can confirm a pending booking" do
+    @booking.update!(payment_status: "completed")
     patch "/api/v1/bookings/#{@booking.id}", params: { status: "confirmed" }, headers: auth_headers(@mentor), as: :json
 
     assert_response :ok
@@ -105,7 +106,7 @@ class Api::V1::BookingsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "mentor can complete a confirmed booking" do
-    @booking.update!(status: "confirmed")
+    @booking.update!(status: "confirmed", payment_status: "completed")
 
     patch "/api/v1/bookings/#{@booking.id}", params: { status: "completed" }, headers: auth_headers(@mentor), as: :json
 

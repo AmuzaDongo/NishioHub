@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import ts from 'typescript';
+import { readFileSync } from 'node:fs';
+const compile=path=>ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ES2022}}).outputText;
+let phone=compile('../src/lib/application-phone.ts').replace("from 'react-phone-number-input'",`from '${import.meta.resolve('react-phone-number-input')}'`);
+const phoneUrl=`data:text/javascript;base64,${Buffer.from(phone).toString('base64')}`;
+let code=compile('../src/lib/contact-inquiry.ts').replace("from 'zod'",`from '${import.meta.resolve('zod')}'`).replace("from './application-phone'",`from '${phoneUrl}'`);
+const {contactInquirySchema,contactInquiryPayload,contactInquiryTypes}=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const values={name:'  Amina Example ',email:'amina@example.test',phone_number:'0772 345 678',category:'general',message:' Please help me find the right mentorship program. '};
+assert.equal(contactInquirySchema.safeParse(values).success,true);
+const payload=contactInquiryPayload(values);
+assert.equal(payload.name,'Amina Example');assert.equal(payload.phone_number,'+256772345678');assert.equal(payload.subject,'Contact Us: General Inquiry');
+assert.equal(contactInquirySchema.safeParse({...values,phone_number:''}).success,true);
+for(const changes of [{phone_number:'+25677'},{email:'invalid'},{category:''},{category:'event_hosting'},{message:' '.repeat(20)},{message:'a'.repeat(1001)},{name:'a'.repeat(151)}])assert.equal(contactInquirySchema.safeParse({...values,...changes}).success,false,JSON.stringify(changes));
+for(const type of contactInquiryTypes)assert.equal(contactInquirySchema.safeParse({...values,category:type.value}).success,true);
+assert.equal(contactInquiryPayload(values,'Help with enrollment','honeypot').subject,'Help with enrollment');assert.equal(contactInquiryPayload(values,'','honeypot').website,'honeypot');
+console.log('PASS: contact validation, optional international phone, generated inquiry subjects, categories and spam-field contract');

@@ -30,7 +30,7 @@ class ApplicationController < ActionController::API
 
   def enforce_platform_mode
     return if controller_name == 'system_settings' && action_name == 'public_config'
-    return if controller_name == 'auth' && action_name.in?(%w[login logout])
+    return if controller_name == 'auth' && action_name.in?(%w[login logout forgot_password reset_password])
     return if controller_name == 'users' && action_name == 'verify_email'
     return unless SystemSetting.config['platform_mode'] == 'maintenance'
     return if current_user&.platform_admin?

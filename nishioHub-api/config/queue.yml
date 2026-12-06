@@ -1,0 +1,15 @@
+default: &default
+  dispatchers:
+    - polling_interval: 1
+      batch_size: 100
+  workers:
+    - queues: [mailers, default]
+      threads: 2
+      processes: 1
+      polling_interval: 1
+production:
+  <<: *default
+development:
+  <<: *default
+staging:
+  <<: *default

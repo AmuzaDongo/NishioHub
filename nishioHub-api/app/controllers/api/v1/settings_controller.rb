@@ -9,6 +9,9 @@ class Api::V1::SettingsController < ApplicationController
   def update_profile
     source=params.require(:profile)
     return render_error('Profile must be an object', :unprocessable_entity) unless source.is_a?(ActionController::Parameters)
+    if (source.keys & %w[birth_date date_of_birth]).any?
+      return render_error('Birth-date corrections require account support review.', :unprocessable_entity)
+    end
     mentor_keys=%w[title years_of_experience hourly_rate languages skills]
     return render_error('Mentor access required for professional fields', :forbidden) if !current_user.has_role?('mentor') && (source.keys & mentor_keys).any?
     %w[languages skills].each do |key|
@@ -161,7 +164,7 @@ class Api::V1::SettingsController < ApplicationController
   def workspace
     mentee = current_user.mentee_profile
     { user: UserSerializer.new(current_user).as_json,
-      profile: { school: mentee&.school.to_s, grade: mentee&.grade.to_s, bio: current_user.bio || (current_user.has_role?('mentee') ? mentee&.bio : nil) || (current_user.has_role?('mentor') ? current_user.mentor_profile&.bio : nil) || current_user.profile&.bio || "" },
+      profile: { birth_date:(current_user.profile&.birth_date || current_user.mentor_application&.date_of_birth)&.iso8601, school: mentee&.school.to_s, grade: mentee&.grade.to_s, bio: current_user.bio || (current_user.has_role?('mentee') ? mentee&.bio : nil) || (current_user.has_role?('mentor') ? current_user.mentor_profile&.bio : nil) || current_user.profile&.bio || "" },
       professional: current_user.has_role?('mentor') ? {title:current_user.mentor_profile&.title || 'Mentor',years_of_experience:current_user.mentor_profile&.years_of_experience || 0,hourly_rate:current_user.mentor_profile&.hourly_rate&.to_f,languages:current_user.mentor_profile&.languages || [],skills:current_user.mentor_profile&.skills&.map(&:name) || [],currency:current_user.mentor_profile&.currency || 'USD'} : nil,
       preferences: preference_json, notifications: notification_json }
   end

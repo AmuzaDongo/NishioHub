@@ -7,6 +7,7 @@ class UserWithProfileSerializer
     {
       id: @user.id,
       is_active: @user.is_active,
+      is_verified: @user.is_verified,
       full_name: @user.full_name,
       avatar: @user.avatar_url,
       email: @user.email,

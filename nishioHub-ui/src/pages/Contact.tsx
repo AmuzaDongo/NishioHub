@@ -1,359 +1,66 @@
-import { useSearchParams } from 'react-router-dom';
-import { submitPublicInquiry } from '@/lib/public-home-api';
+import { useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowRight, CalendarDays, CheckCircle2, CircleHelp, GraduationCap, Handshake, Link2, Mail, MapPin, MessageCircleMore, PhoneCall, Send } from 'lucide-react';
+import { MainLayout } from '@/components/layout/main-layout';
+import { ContactEnvelope, ContactMap } from '@/components/contact-illustrations';
+import { ButtonLoader } from '@/components/loaders/ButtonLoader';
+import { PhoneInput } from '@/components/ui/phone-input';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { operationError } from '@/components/admin/dashboard-operations';
-import { usePlatform } from '@/lib/platform-context';
-import { MainLayout } from "@/components/layout/main-layout";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
-import { Textarea } from "@/components/ui/textarea";
-import { Clock, Mail, MapPin, MessageSquare, Phone } from "lucide-react";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { Helmet } from "react-helmet";
-
-const contactFormSchema = z.object({
-  name: z.string().min(2, {
-    message: "Name must be at least 2 characters.",
-  }),
-  email: z.string().email({
-    message: "Please enter a valid email address.",
-  }),
-  subject: z.string().min(5, {
-    message: "Subject must be at least 5 characters.",
-  }),
-  category: z.string({
-    required_error: "Please select a category.",
-  }).min(1, "Please select a category."),
-  message: z.string().min(10, {
-    message: "Message must be at least 10 characters.",
-  }).max(1000, {
-    message: "Message cannot exceed 1000 characters.",
-  }),
-});
-
-export default function ContactPage() {
-  const platform = usePlatform();
-  const [contactParams] = useSearchParams();
-  const requestedCategory = contactParams.get('category') || '';
-  const contactCategory = ['general','support','billing','mentorship','feedback','other','partnership'].includes(requestedCategory) ? requestedCategory : '';
-  const partnership = contactCategory === 'partnership';
-  const [submissionError, setSubmissionError] = useState('');
-  const [reference, setReference] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  
-  const form = useForm<z.infer<typeof contactFormSchema>>({
-    resolver: zodResolver(contactFormSchema),
-    defaultValues: {
-      name: "",
-      email: "",
-      subject: contactParams.get("subject")?.slice(0, 150) || (partnership ? "School or organization partnership" : ""),
-      category: contactCategory,
-      message: "",
-    },
-  });
-  
-  async function onSubmit(data: z.infer<typeof contactFormSchema>) {
-    setIsSubmitting(true); setSubmissionError('');
-    try {
-      const result = await submitPublicInquiry({ name: data.name ?? '', email: data.email ?? '', subject: data.subject ?? '', category: data.category ?? '', message: data.message ?? '' });
-      setReference(result.reference); setIsSubmitted(true); form.reset();
-    } catch (error) { setSubmissionError(operationError(error)); }
-    finally { setIsSubmitting(false); }
-  }
-  
-  return (
-    <MainLayout>
-      <Helmet>
-        <title>Contact Us - nishioHub</title>
-      </Helmet>
-      
-      <div className="container mx-auto py-12 px-4">
-        <div className="max-w-5xl mx-auto">
-          <h1 className="text-4xl font-bold mb-4">Contact Us</h1>
-          <p className="text-muted-foreground mb-10 max-w-2xl">
-            Have questions or need assistance? Our team is here to help. Fill out the form below or use our other contact methods.
-          </p>
-          
-          <div className="grid md:grid-cols-3 gap-8">
-            {/* Contact Info */}
-            <div className="md:col-span-1 space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Mail className="w-5 h-5 mr-2" />
-                    Email
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p>{platform.support_email}</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    For general inquiries and support
-                  </p>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Phone className="w-5 h-5 mr-2" />
-                    Phone
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p>{platform.support_phone || "Contact us using the form"}</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Contact the team for availability
-                  </p>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <MapPin className="w-5 h-5 mr-2" />
-                    Office
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p>123 Ntinda</p>
-                  <p>Kampala, Uganda</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    By appointment only
-                  </p>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Clock className="w-5 h-5 mr-2" />
-                    Business Hours
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  <p className="flex justify-between">
-                    <span>Monday - Friday</span>
-                    <span>Contact the team</span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span>Saturday</span>
-                    <span>10:00 AM - 2:00 PM EST</span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span>Sunday</span>
-                    <span>Closed</span>
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
-            
-            {/* Contact Form */}
-            <div className="md:col-span-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-xl flex items-center">
-                    <MessageSquare className="w-5 h-5 mr-2" />
-                    Send us a Message
-                  </CardTitle>
-                  <CardDescription>
-                    Fill out the form below and we'll get back to you as soon as possible.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {isSubmitted ? (
-                    <div className="text-center py-10">
-                      <h3 className="text-2xl font-semibold mb-2">Thank You!</h3>
-                      <p className="text-muted-foreground mb-6">
-                        We've received your request. Please keep the reference below for your records.
-                      </p>
-                      <p className="break-all text-xs">Reference: {reference}</p><Button onClick={() => setIsSubmitted(false)}>
-                        Send Another Message
-                      </Button>
-                    </div>
-                  ) : (
-                    <Form {...form}>
-                      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">{submissionError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{submissionError}</p>}
-                        <div className="grid md:grid-cols-2 gap-6">
-                          <FormField
-                            control={form.control}
-                            name="name"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Name</FormLabel>
-                                <FormControl>
-                                  <Input placeholder="Your full name" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                          
-                          <FormField
-                            control={form.control}
-                            name="email"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Email</FormLabel>
-                                <FormControl>
-                                  <Input placeholder="your.email@example.com" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        </div>
-                        
-                        <div className="grid md:grid-cols-2 gap-6">
-                          <FormField
-                            control={form.control}
-                            name="subject"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Subject</FormLabel>
-                                <FormControl>
-                                  <Input placeholder="Brief subject of your inquiry" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                          
-                          <FormField
-                            control={form.control}
-                            name="category"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Category</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                  <FormControl>
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="Select a category" />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    <SelectItem value="partnership">School / Organization Partnership</SelectItem>
-                                    <SelectItem value="general">General Inquiry</SelectItem>
-                                    <SelectItem value="support">Technical Support</SelectItem>
-                                    <SelectItem value="billing">Billing & Payments</SelectItem>
-                                    <SelectItem value="mentorship">Mentorship Questions</SelectItem>
-                                    <SelectItem value="feedback">Feedback & Suggestions</SelectItem>
-                                    <SelectItem value="other">Other</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        </div>
-                        
-                        <FormField
-                          control={form.control}
-                          name="message"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Message</FormLabel>
-                              <FormControl>
-                                <Textarea
-                                  placeholder="Please describe your inquiry in detail..."
-                                  className="min-h-[150px]"
-                                  {...field}
-                                />
-                              </FormControl>
-                              <FormDescription>
-                                {field.value.length}/1000 characters
-                              </FormDescription>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        
-                        <div className="flex justify-end">
-                          <Button type="submit" disabled={isSubmitting}>
-                            {isSubmitting ? "Sending..." : "Send Message"}
-                          </Button>
-                        </div>
-                      </form>
-                    </Form>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-          
-          <Separator className="my-12" />
-          
-          {/* FAQ Section */}
-          <div className="text-center mb-6">
-            <h2 className="text-2xl font-semibold">Frequently Asked Questions</h2>
-            <p className="text-muted-foreground">
-              Check out our FAQ section for quick answers to common questions.
-            </p>
-          </div>
-          
-          <div className="grid md:grid-cols-2 gap-6 mb-12">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">How do I find a mentor?</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground">
-                  Browse our categories or use the search function to find mentors that match your needs.
-                  You can filter by expertise, price range, and availability.
-                </p>
-              </CardContent>
-            </Card>
-            
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">What if I need to cancel a session?</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground">
-                  You can cancel or reschedule sessions through your dashboard. Please note that cancellations
-                  within 24 hours of the scheduled time may be subject to our cancellation policy.
-                </p>
-              </CardContent>
-            </Card>
-            
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">How do I become a mentor?</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground">
-                  Select the "Mentor" role when registering or update your existing account. Complete your profile
-                  with your expertise and experience, and set up your services and availability.
-                </p>
-              </CardContent>
-            </Card>
-            
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">How do payments work?</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground">
-                  Payments are processed securely through our platform. Mentees pay when booking a session,
-                  and mentors receive payments after the session is completed, minus our service fee.
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-          
-          <div className="text-center">
-            <Button asChild size="lg">
-              <a href="/faq">View All FAQs</a>
-            </Button>
-          </div>
-        </div>
-      </div>
-    </MainLayout>
-  );
+import { contactInquiryPayload, contactInquirySchema, contactInquiryTypes, type ContactInquiryValues } from '@/lib/contact-inquiry';
+import { submitPublicInquiry } from '@/lib/public-home-api';
+const input='h-12 rounded-xl border-[#c9cee8] bg-white px-4 text-[15px] text-[#151044] placeholder:text-[#646887] focus-visible:ring-violet-500/30';
+const panel='rounded-2xl border border-[#e5dfff] bg-gradient-to-br from-white to-[#f8f5ff] shadow-[0_2px_3px_0_#25106412]';
+const required=<span className="text-red-600" aria-hidden="true">*</span>;
+export default function ContactPage(){
+ const [params]=useSearchParams();
+ const initialCategory=params.get('category')??'';
+ const [website,setWebsite]=useState('');const [error,setError]=useState('');const [reference,setReference]=useState('');
+ const submitting=useRef(false);const successRef=useRef<HTMLDivElement>(null);
+ const form=useForm<ContactInquiryValues>({resolver:zodResolver(contactInquirySchema),defaultValues:{name:'',email:'',phone_number:'',category:contactInquiryTypes.some(type=>type.value===initialCategory)?initialCategory:'',message:''}});
+ const category=form.watch('category');
+ async function submit(values:ContactInquiryValues){
+  if(submitting.current)return;submitting.current=true;setError('');
+  try{const result=await submitPublicInquiry(contactInquiryPayload(values,params.get('subject')??'',website));setReference(result.reference);form.reset();setWebsite('');requestAnimationFrame(()=>successRef.current?.focus())}
+  catch(cause){setError(operationError(cause))}finally{submitting.current=false}
+ }
+ return <MainLayout announcement={false}><Helmet><title>Contact Us | NishioHub</title><meta name="description" content="Get in touch with NishioHub for mentorship, program and partnership inquiries, account help and support."/></Helmet>
+ <div className="bg-[#fdfcff] text-[#110b3c]">
+ <section className="relative isolate min-h-[290px] overflow-hidden bg-[#24105c] lg:min-h-[274px]" aria-labelledby="contact-title">
+  <img src="/images/contact/contact-hero.webp" alt="" fetchPriority="high" className="absolute inset-y-0 right-0 h-full w-full object-cover object-[center_38%] opacity-20 md:w-[59%] md:opacity-100"/>
+  <svg aria-hidden="true" viewBox="0 0 1536 276" preserveAspectRatio="none" className="absolute inset-0 hidden h-full w-full md:block"><defs><linearGradient id="contact-hero-purple" x1="0" y1="200" x2="870" y2="0" gradientUnits="userSpaceOnUse"><stop stopColor="#21105B"/><stop offset="1" stopColor="#5011A4"/></linearGradient></defs><path d="M0 0H889C813 69 820 212 744 276H0Z" fill="url(#contact-hero-purple)"/><path d="M889 0H923C824 69 833 210 755 276H744C820 212 813 69 889 0Z" fill="#FFC516"/><path d="M705 0H830L535 276H395Z" fill="#6A16C3" opacity=".18"/></svg>
+  <div className="relative mx-auto max-w-[1536px] px-6 py-8 sm:px-10 lg:px-[72px] lg:py-7"><div className="max-w-[690px] md:max-w-[51%]"><span className="mb-3 inline-flex items-center gap-3 rounded-full border border-white/15 bg-gradient-to-r from-[#9b36f2] to-[#982cf0] px-5 py-2 text-base font-bold text-white"><Mail size={29}/>Contact Us</span><h1 id="contact-title" className="text-[46px] font-extrabold leading-[1.12] tracking-tight text-white lg:text-[64px]">Get in <span className="text-[#ffd000]">Touch</span></h1><p className="mt-3 max-w-[680px] text-lg leading-relaxed text-white lg:text-[20px]">Have a question, need support or want to partner with NishioHub?<br className="hidden xl:block"/> We’re here to help.</p></div></div>
+ </section>
+ <div className="mx-auto grid max-w-[1536px] items-start gap-7 px-4 py-7 sm:px-7 lg:grid-cols-[1.18fr_1fr] lg:px-10">
+ <section className={`${panel} overflow-hidden`} aria-labelledby="message-title">
+  <header className="bg-gradient-to-r from-white to-[#f2edff] px-6 py-5 lg:px-7"><h2 id="message-title" className="flex items-center gap-4 text-[26px] font-extrabold tracking-tight lg:text-[30px]"><MessageCircleMore className="shrink-0 text-[#8000ed]" size={39}/>Send Us a Message</h2><p className="mt-2 text-base leading-relaxed lg:pl-5 lg:text-lg">Fill in the form below and we’ll get back to you as soon as possible.</p></header>
+  {reference?<div ref={successRef} tabIndex={-1} role="status" className="flex min-h-[490px] flex-col items-center justify-center gap-5 px-6 py-12 text-center outline-none"><CheckCircle2 className="text-green-600" size={58}/><h3 className="text-2xl font-bold">Message Received</h3><p className="max-w-sm text-sm leading-relaxed">Your message has been saved and queued for our team’s inbox. Keep your reference number for any follow-up.</p><p className="max-w-full rounded-xl bg-violet-50 px-5 py-3 text-sm">Reference: <strong className="break-all">{reference}</strong></p><button type="button" className="rounded-xl bg-violet-700 px-6 py-3 font-semibold text-white hover:bg-violet-800" onClick={()=>{setReference('');requestAnimationFrame(()=>form.setFocus('name'))}}>Send Another Message</button></div>:<Form {...form}><form onSubmit={form.handleSubmit(submit)} noValidate className="p-6 lg:p-6">
+   <div aria-hidden="true" className="absolute -left-[9999px]"><label>Website<input name="website" tabIndex={-1} autoComplete="off" value={website} onChange={event=>setWebsite(event.target.value)}/></label></div>
+   <fieldset disabled={form.formState.isSubmitting} className="space-y-5 disabled:opacity-70">
+    <div className="grid gap-5 sm:grid-cols-2 sm:gap-x-7">
+     <FormField control={form.control} name="name" render={({field})=><FormItem><FormLabel className="text-base font-bold">Full Name {required}</FormLabel><FormControl><Input {...field} autoComplete="name" maxLength={150} aria-required="true" placeholder="Enter your full name" className={input}/></FormControl><FormMessage/></FormItem>}/>
+     <FormField control={form.control} name="email" render={({field})=><FormItem><FormLabel className="text-base font-bold">Email Address {required}</FormLabel><FormControl><Input {...field} type="email" autoComplete="email" maxLength={254} aria-required="true" placeholder="e.g. yourname@email.com" className={input}/></FormControl><FormMessage/></FormItem>}/>
+     <FormField control={form.control} name="phone_number" render={({field})=><FormItem><FormLabel className="text-base font-bold">Phone Number <span className="font-normal">(Optional)</span></FormLabel><FormControl><PhoneInput value={field.value} onChange={field.onChange} onBlur={field.onBlur} name={field.name} autoComplete="tel" defaultCountry="UG" placeholder="Enter phone number" className="h-12 rounded-xl border-[#c9cee8] text-[15px]"/></FormControl><FormMessage/></FormItem>}/>
+     <FormField control={form.control} name="category" render={({field})=><FormItem><FormLabel className="text-base font-bold">Inquiry Type {required}</FormLabel><Select value={field.value} onValueChange={field.onChange}><FormControl><SelectTrigger onBlur={field.onBlur} aria-required="true" className={`${input} [&>svg]:text-violet-700`}><SelectValue placeholder="Select an inquiry type"/></SelectTrigger></FormControl><SelectContent>{contactInquiryTypes.map(type=><SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>)}</SelectContent></Select><FormMessage/></FormItem>}/>
+    </div>
+    <FormField control={form.control} name="message" render={({field})=><FormItem><FormLabel className="text-base font-bold">Message {required}</FormLabel><FormControl><Textarea {...field} maxLength={1000} aria-required="true" placeholder="Tell us how we can help you..." className={`${input} min-h-[154px] resize-y py-3`}/></FormControl><div className="flex justify-between gap-2 text-xs text-[#646887]"><FormMessage/><span className="ml-auto">{field.value.length}/1000</span></div></FormItem>}/>
+    {category==='events'&&<p className="text-sm">Want to host an event? <Link className="font-semibold text-violet-700 underline" to="/host-an-event">Submit an event hosting request.</Link></p>}
+    {category==='safeguarding'&&<p className="rounded-lg bg-violet-50 p-3 text-sm">Safeguarding messages are handled by restricted staff. Please share only what is needed for our team to respond.</p>}
+   </fieldset>
+   {error&&<p role="alert" className="mt-5 rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+   <ButtonLoader type="submit" loading={form.formState.isSubmitting} loadingText="Sending Message…" className="mt-5 inline-flex min-h-14 w-full items-center justify-center gap-4 rounded-xl bg-gradient-to-b from-[#9905fa] to-[#4c00bc] px-8 py-3 text-lg font-bold text-white shadow-sm transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 sm:w-[48%]"><Send size={24} fill="currentColor"/>Send Message</ButtonLoader>
+  </form></Form>}
+ </section>
+ <aside className="space-y-6">
+  <section className={`${panel} relative min-h-[205px] overflow-hidden p-6`} aria-labelledby="contact-details-title"><h2 id="contact-details-title" className="mb-4 flex items-center gap-4 text-2xl font-extrabold"><PhoneCall className="shrink-0 text-[#8000ed]" size={34}/>Our Contact Details</h2><div className="relative z-10 space-y-4 sm:pr-28"><div className="flex items-start gap-4"><Mail className="mt-1 shrink-0 text-[#8000ed]" size={30}/><div><a href="mailto:info@nishiohub.com" className="break-all text-lg font-extrabold hover:text-violet-700">info@nishiohub.com</a><p className="text-sm leading-relaxed">General inquiries, partnerships, programs and events</p></div></div><div className="flex items-start gap-4"><Mail className="mt-1 shrink-0 text-[#8000ed]" size={30}/><div><a href="mailto:support@nishiohub.com" className="break-all text-lg font-extrabold hover:text-violet-700">support@nishiohub.com</a><p className="text-sm leading-relaxed">Account help, technical support and assistance</p></div></div></div><div className="pointer-events-none absolute -bottom-1 right-2 hidden h-36 w-40 opacity-95 sm:block"><ContactEnvelope/></div></section>
+  <section className={`${panel} relative min-h-[150px] overflow-hidden p-6`} aria-labelledby="office-title"><h2 id="office-title" className="mb-4 flex items-center gap-4 text-2xl font-extrabold"><MapPin className="shrink-0 text-[#8000ed]" size={35} fill="currentColor" stroke="white"/>Office / Location</h2><div className="relative z-10 space-y-3 sm:pr-32"><p className="flex items-start gap-4 text-base font-semibold"><GraduationCap className="shrink-0 text-[#8000ed]" size={25}/>Kiwatule, Kampala, Uganda</p><p className="flex items-center gap-3 pl-12 text-sm"><CalendarDays className="text-[#8000ed]" size={21}/>By appointment only</p></div><div className="pointer-events-none absolute -bottom-1 right-2 hidden h-28 w-40 sm:block"><ContactMap/></div></section>
+  <section className={`${panel} p-6`} aria-labelledby="quick-links-title"><h2 id="quick-links-title" className="mb-5 flex items-center gap-4 text-2xl font-extrabold"><Link2 className="text-[#8000ed]" size={34}/>Quick Links</h2><div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">{[{label:'Partnerships',to:'/partner-with-us',Icon:Handshake},{label:'For Schools',to:'/#schools',Icon:GraduationCap},{label:'Help & FAQs',to:'/faq',Icon:CircleHelp}].map(({label,to,Icon})=><Link key={to} to={to} className="group flex min-h-[112px] flex-col items-center justify-center gap-3 rounded-xl border border-[#d9caff] bg-white/70 p-3 text-center shadow-sm transition hover:border-violet-500 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"><Icon className="text-[#8000ed]" size={39}/><span className="flex w-full items-center justify-center flex-wrap gap-1 text-xs font-bold xl:text-sm">{label}<ArrowRight className="shrink-0 text-violet-700 transition group-hover:translate-x-1" size={22}/></span></Link>)}</div></section>
+ </aside>
+ </div></div></MainLayout>;
 }

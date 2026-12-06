@@ -1,4 +1,7 @@
 class AchievementAward < ApplicationRecord
+  after_create do
+    EmailDelivery.record!(event:'achievement',recipient:user.email,user:user,source:self,key:"achievement-#{id}") unless revoked_at
+  end
   has_many :achievement_criteria,class_name:'AchievementCriterion',dependent: :destroy
   validates :criteria_snapshot,length:{maximum:2000}
   validates :cohort_label,length:{maximum:150}

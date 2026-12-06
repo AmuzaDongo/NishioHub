@@ -1,4 +1,9 @@
 class MentorApplication < ApplicationRecord
+  after_save do
+    if saved_change_to_status? && %w[submitted changes_requested approved rejected].include?(status)
+      EmailDelivery.record!(event:"mentor_#{status}",recipient:user.email,user:user,source:self,key:"mentor-application-#{id}-#{status}-#{updated_at.to_f}")
+    end
+  end
   POLICY_VERSION='2026-11-15'.freeze
   DOCUMENTS=%w[identity_document curriculum_vitae qualification_document].freeze
   UPLOADS=(DOCUMENTS+['profile_photo']).freeze

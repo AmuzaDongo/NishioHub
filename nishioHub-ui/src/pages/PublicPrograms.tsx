@@ -147,7 +147,7 @@ export default function PublicPrograms() {
     setParams(next, { replace: true, preventScrollReset: true });
   }
   function explore() {
-    catalog.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    catalog.current?.scrollIntoView({ behavior: "auto", block: "start" });
   }
   function reset() {
     setParams({}, { replace: true, preventScrollReset: true });

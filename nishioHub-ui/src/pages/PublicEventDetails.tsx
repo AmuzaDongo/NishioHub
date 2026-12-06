@@ -1,3 +1,4 @@
+import { PaidOffering } from '@/components/paid-offering';
 import {MediaLink} from '@/components/media/platform-video';
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -354,6 +355,7 @@ export default function PublicEventDetails() {
   );
   return (
     <MainLayout>
+      {event&&<PaidOffering type="Event" id={event.id}/>}
       <Helmet>
         <title>
           {event?.title || "Event Details"} | {platform.platform_name}

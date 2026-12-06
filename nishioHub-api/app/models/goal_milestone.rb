@@ -1,4 +1,10 @@
 class GoalMilestone < ApplicationRecord
+  after_save do
+    owner=(mentee_goal || mentor_goal)&.user
+    if owner && completed? && saved_change_to_completed?
+      EmailDelivery.record!(event:'milestone',recipient:owner.email,user:owner,source:self,key:"milestone-#{id}-#{updated_at.to_f}")
+    end
+  end
   belongs_to :mentee_goal,optional:true
   belongs_to :mentor_goal,optional:true
   belongs_to :program_goal,optional:true

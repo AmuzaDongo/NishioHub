@@ -135,3 +135,7 @@ sudo -u "$deploy_user" test -w "$base/releases" && echo 'Release directory is wr
 ```
 
 Use your configured base path if `DEPLOY_PATH` differs. These commands change only the deployment directories and environment file, not their contents recursively. Do not use `chmod -R 777` or recursively chown PostgreSQL volumes, certificate directories, or all of `/var/www`. Then rerun deployment. Docker access is a separate prerequisite: `sudo -u "$deploy_user" docker info` must succeed on the server.
+
+## Email communications
+
+See [email-communications.md](email-communications.md) for Mailtrap credentials, domain verification, the Solid Queue worker, signed webhooks, safeguarding boundaries and activation checks.

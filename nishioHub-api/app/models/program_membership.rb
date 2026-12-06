@@ -1,4 +1,12 @@
 class ProgramMembership < ApplicationRecord
+  after_save do
+    if is_active? && (previously_new_record? || saved_change_to_is_active?)
+      EmailDelivery.record!(event:'program_enrolled',recipient:user.email,user:user,source:self,key:"program-enrollment-#{id}-#{updated_at.to_f}")
+    end
+    if is_active? && saved_change_to_completed_at? && completed_at
+      EmailDelivery.record!(event:'program_completed',recipient:user.email,user:user,source:self,key:"program-completed-#{id}-#{completed_at.to_i}")
+    end
+  end
   validates :progress, numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 100 }
   before_save do
     self.completed_at = progress == 100 ? (completed_at || Time.current) : nil if will_save_change_to_progress?

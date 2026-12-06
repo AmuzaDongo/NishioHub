@@ -1,4 +1,25 @@
 class User < ApplicationRecord
+  has_one :email_preference,dependent: :destroy
+  has_many :email_deliveries,dependent: :nullify
+  after_create :queue_welcome_email
+  after_update :queue_security_emails
+  def queue_welcome_email
+    EmailDelivery.record!(event:'welcome',recipient:email,user:self,key:"user-welcome-#{id}")
+  end
+  def queue_security_emails
+    if saved_change_to_hashed_password?
+      EmailDelivery.record!(event:'password_changed',recipient:email,user:self,key:"password-changed-#{id}-#{Digest::SHA256.hexdigest(hashed_password)}")
+    end
+    if saved_change_to_email?
+      saved_change_to_email.compact.uniq.each{|address|EmailDelivery.record!(event:'email_changed',recipient:address,user:self,key:"email-changed-#{id}-#{auth_version}-#{address}")}
+    end
+    if saved_change_to_is_active?
+      event=is_active? ? 'activated' : 'suspended'
+      EmailDelivery.record!(event:event,recipient:email,user:self,key:"user-status-#{id}-#{updated_at.to_f}")
+    end
+  end
+  has_many :mentor_bookmarks, dependent: :destroy
+  has_many :received_mentor_bookmarks, class_name: "MentorBookmark", foreign_key: :mentor_id, dependent: :destroy
   has_many :resource_bookmarks, dependent: :destroy
   has_many :resource_comments, dependent: :destroy
   has_one :mentor_application, dependent: :destroy
@@ -88,8 +109,12 @@ class User < ApplicationRecord
   end
 
   def avatar_url
-    return avatar.url if avatar.attached?
-    return mentor_profile.avatar.url if mentor_profile&.avatar&.attached?
+    attachment = avatar.attached? ? avatar : mentor_profile&.avatar
+    if attachment&.attached?
+      options = ActiveStorage::Current.url_options
+      routes = Rails.application.routes.url_helpers
+      return options.present? ? routes.rails_storage_proxy_url(attachment.blob, **options) : routes.rails_storage_proxy_path(attachment.blob, only_path:true)
+    end
 
     profile&.profile_picture
   end

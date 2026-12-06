@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+const calls=[];
+globalThis.__billing=Object.fromEntries(['get','post','patch'].map(method=>[method,async(path,data)=>{calls.push({method,path,data});return {data:{id:42}}}]));
+let code=ts.transpileModule(readFileSync(new URL('../src/lib/billing-api.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ES2022}}).outputText.replace("import api from './axios';",'const api=globalThis.__billing;').replace('import api from "./axios";','const api=globalThis.__billing;');
+const api=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+await api.createOrder('booking',7,'stable-request',9);assert.deepEqual(calls.pop(),{method:'post',path:'/billing/orders',data:{kind:'booking',source_id:7,idempotency_key:'stable-request',beneficiary_id:9}});
+await api.startCheckout(42,true);assert.deepEqual(calls.pop(),{method:'post',path:'/billing/orders/42/checkout',data:{terms_accepted:true}});
+await api.verifyOrder(42);assert.equal(calls.pop().path,'/billing/orders/42/verify');
+await api.financialDocument(42,3);assert.deepEqual(calls.pop(),{method:'get',path:'/billing/orders/42/documents/3',data:{responseType:'blob'}});
+await api.requestReview(42,'refund','Reason');assert.deepEqual(calls.pop().data,{kind:'refund',reason:'Reason'});
+assert(api.money(10000,'UGX').includes('10,000'));assert(api.money(1099,'USD').includes('10.99'));
+delete globalThis.__billing;
+console.log('PASS: authoritative checkout payloads, explicit terms, verification, private PDF requests and currency display');

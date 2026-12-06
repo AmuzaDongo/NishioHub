@@ -179,7 +179,7 @@ class Api::V1::SystemSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_empty learner.event_registrations
   end
 
-  test 'email verification sends a real test transport message and verifies before login' do
+  test 'email verification queues a test transport message and verifies before login' do
     admin = person
     ActionMailer::Base.deliveries.clear
     change(admin, require_email_verification: true)
@@ -187,6 +187,8 @@ class Api::V1::SystemSettingsControllerTest < ActionDispatch::IntegrationTest
     post '/api/v1/auth/register', params: { full_name: 'Verify Learner', email: 'verify-system@example.test', phone_number: '+256700001005', password: 'LongPassword123' }, as: :json
     assert_response :ok
     assert response.parsed_body['verification_required']
+    assert_empty ActionMailer::Base.deliveries
+    EmailDeliveryJob.perform_now(EmailDelivery.find_by!(event:'verification',recipient_email:'verify-system@example.test').id)
     assert_equal 1, ActionMailer::Base.deliveries.size
     assert_equal ['verify-system@example.test'], ActionMailer::Base.deliveries.last.to
     learner = User.find_by!(email: 'verify-system@example.test')
@@ -198,6 +200,7 @@ class Api::V1::SystemSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
     post '/api/v1/admin/system_settings/test-email', headers: auth_headers(admin), params: { recipient: 'not-allowed@example.test' }, as: :json
     assert_response :ok
+    EmailDeliveryJob.perform_now(EmailDelivery.where(event:'test',user:admin).last.id)
     assert_equal [admin.email], ActionMailer::Base.deliveries.last.to
   end
 

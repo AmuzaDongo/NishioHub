@@ -1,5 +1,5 @@
 module EventHostingWorkflow
-  FIELDS=%w[name email subject category message reviewed created_at event_details partnership_details program_details id reference status review_note reviewed_at lock_version requester_id event_id].freeze
+  FIELDS=%w[name email phone_number subject category message reviewed created_at event_details partnership_details program_details id reference status review_note reviewed_at lock_version requester_id event_id].freeze
   TYPES={'workshop'=>'workshop','webinar'=>'webinar','mentorship'=>'mentorship','career_talk'=>'talk','community_event'=>'networking'}.freeze
 
   def self.serialize(inquiry)

@@ -3,12 +3,18 @@ require_relative '../../../support/integration_test_helpers'
 class Api::V1::AdminIntegrationsControllerTest < ActionDispatch::IntegrationTest
   include IntegrationTestHelpers
   ROOT='/api/v1/admin/integrations'
+  MAILTRAP_ENV=%w[MAILTRAP_SMTP_HOST MAILTRAP_SMTP_PORT MAILTRAP_SMTP_USERNAME MAILTRAP_SMTP_PASSWORD].freeze
   setup do
+    @mailtrap_environment=ENV.to_h.slice(*MAILTRAP_ENV)
+    MAILTRAP_ENV.each{|key|ENV.delete(key)}
     SystemSetting.current.update!(values:SystemSetting::DEFAULTS)
     @admin=create_user(role:create_role('admin'),email:'integration-admin@example.test')
     @super=create_user(role:create_role('super_admin'),email:'integration-super@example.test')
     @learner=create_mentee
     @headers=auth_headers(@admin)
+  end
+  teardown do
+    MAILTRAP_ENV.each{|key|ENV[key]=@mailtrap_environment[key]}
   end
   def save_provider(key='openai',credentials={api_key:'sk-test-private-key'},version=nil,environment='live')
     patch "#{ROOT}/#{key}",headers:@headers,params:{integration:{credentials:credentials,lock_version:version,environment:environment}},as: :json
@@ -28,10 +34,10 @@ class Api::V1::AdminIntegrationsControllerTest < ActionDispatch::IntegrationTest
       assert_no_difference('PlatformIntegration.count') do
         get ROOT,headers:auth_headers(user)
         assert_response :ok
-        assert_equal 12,body['items'].size
-        assert_equal 12,body.dig('stats','available')
+        assert_equal IntegrationCatalog::PROVIDERS.size,body['items'].size
+        assert_equal IntegrationCatalog::PROVIDERS.size,body.dig('stats','available')
         assert_equal 0,body.dig('stats','active')
-        assert_equal 12,body['categories'].sum{|category|category['count']}
+        assert_equal IntegrationCatalog::PROVIDERS.size,body['categories'].sum{|category|category['count']}
         assert_equal 'private, no-store',response.headers['Cache-Control']
       end
     end
@@ -72,7 +78,7 @@ class Api::V1::AdminIntegrationsControllerTest < ActionDispatch::IntegrationTest
     save_provider('openai',{access_token:'wrong-field'})
     assert_response :unprocessable_entity
     save_provider('pesapal',{consumer_key:'only-one'})
-    assert_response :unprocessable_entity
+    assert_response :forbidden
     save_provider('openai',{api_key:"bad\nheader"})
     assert_response :unprocessable_entity
     save_provider('openai',{api_key:'key'},nil,'sandbox')
@@ -121,7 +127,7 @@ class Api::V1::AdminIntegrationsControllerTest < ActionDispatch::IntegrationTest
     get ROOT,headers:@headers,params:{q:'OpenAI',category:'other'}
     assert_response :ok
     assert_equal ['openai'],body['items'].map{|item|item['key']}
-    assert_equal 12,body.dig('stats','total')
+    assert_equal IntegrationCatalog::PROVIDERS.size,body.dig('stats','total')
     get "#{ROOT}/logs",headers:@headers,params:{provider:'openai',outcome:'error'}
     assert_response :ok
     assert_equal 1,body.dig('meta','total')

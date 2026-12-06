@@ -39,6 +39,9 @@ class Api::V1::BookingSessionsController < ApplicationController
   private
   def find_session!
     @booking = Booking.where('mentor_id = :id OR mentee_id = :id OR bookings.id IN (SELECT booking_id FROM booking_participants WHERE user_id = :id)', id: current_user.id).find(params[:id])
+    if @booking.total_price.positive? && @booking.payment_status!='completed' && @booking.mentor_id!=current_user.id && !current_user.platform_admin?
+      render_error('Verified payment is required to access this paid session',:payment_required)
+    end
   end
   def log_access(asset)
     return if current_user.platform_admin? || !@booking.booking_participants.exists?(user: current_user)

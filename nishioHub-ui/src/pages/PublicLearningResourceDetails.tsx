@@ -1,3 +1,4 @@
+import { PaidOffering } from '@/components/paid-offering';
 import {videoSource} from '@/lib/video-source';
 import {MediaLink,PlatformVideo,VideoDialog} from '@/components/media/platform-video';
 import { useEffect, useRef, useState } from "react";
@@ -256,6 +257,7 @@ export default function PublicLearningResourceDetails() {
   );
   return (
     <MainLayout>
+      <PaidOffering type="PlatformResource" id={Number(id)}/>
       <Helmet>
         <title>
           {r?.title || "Resource Details"} | {platform.platform_name}

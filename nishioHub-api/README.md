@@ -662,6 +662,27 @@ does not promote or create any administrator accounts. The existing admin
 Dashboard and account menu link to System Settings. Personal settings remain
 separate at `/settings`.
 
+To assign the Super Admin role to an existing active account, run from the API
+directory in the intended environment:
+
+```sh
+EMAIL=person@example.com bin/rails admin_accounts:grant_super_admin
+```
+
+This repeatable command preserves the account's password and existing roles.
+It does not create an account or reactivate a suspended account. Sign out and
+sign in again after assignment to refresh the UI permissions.
+
+Invoices are available from Billing, checkout details and admin order details.
+The UI route is `/billing/orders/:orderId/invoices/:documentId`; its authenticated
+API is `GET /api/v1/billing/orders/:order_id/invoices/:id` (append `/pdf` to download).
+Order participants and staff with `finance.read` may view these documents.
+New invoices snapshot issuer and customer identity, plan description and benefits;
+amounts come from the immutable order. Status and confirmed subscription dates
+remain live. Historical documents are preserved. Legacy invoices display the
+identity fields recorded when issued and fall back to current platform branding
+where no issuer snapshot exists. Due dates use the actual checkout expiry.
+
 Run `bin/rails db:migrate`. Settings use a single database record and an integer
 `lock_version`; every modifying request must include the last loaded revision.
 Stale edits return 409 with a reload action instead of overwriting another admin.
@@ -728,12 +749,15 @@ Saved settings govern actual behavior:
   are saved and previewed without converting existing service prices. English
   regional variants do not imply translation of course content.
 
-Email delivery requires deployment variables `SMTP_ADDRESS`, `SMTP_PORT` (587 by
-default), optional `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_DOMAIN`,
-`SMTP_AUTHENTICATION` (`plain` by default), and `MAIL_FROM`. Set `API_PUBLIC_URL` to
-the externally reachable API origin for verification links. TLS upgrade is enabled.
-The UI cannot enable verification without configured delivery and never returns
-SMTP secrets. Tests use Action Mailer's test transport and send no external mail.
+Email delivery now uses Mailtrap, branded HTML/text templates, a tracked transactional
+outbox and the dedicated Solid Queue worker. The legacy `SMTP_*` / `MAIL_FROM`
+settings are no longer used. Set `MAILTRAP_SMTP_HOST`, `MAILTRAP_SMTP_PORT`,
+`MAILTRAP_SMTP_USERNAME` and `MAILTRAP_SMTP_PASSWORD` on the server, using Sandbox
+for development/staging and the transactional stream for production. Configure
+`FRONTEND_URL` as an HTTPS frontend origin. Only the official Info and Support
+addresses can be senders. See [email setup and operations](../ops/email-communications.md)
+for environment variables, migrations, DNS verification, worker setup, webhook
+signatures, safeguarding limits and the Super Admin Communications UI.
 
 Test using the isolated database described above:
 `bin/rails test test/controllers/api/v1/system_settings_controller_test.rb`.
@@ -1308,3 +1332,9 @@ the resource; historical activity is retained when membership changes. Engagemen
 means started/completed learners over that population; completion rate uses the
 same denominator. Awards/Credits is descriptive metadata and does not itself
 issue a certificate. Video duration is configured metadata, not inferred watch time.
+
+Invoice PDFs embed the configured uploaded logo (PNG/JPEG/WebP), or the bundled
+NishioHub print logo when no usable upload exists. Install ImageMagick for local
+JPEG/WebP conversion; the production Docker image and CI install it. QR codes are
+generated locally and open the authenticated invoice view; they contain no login
+or payment tokens. The browser print view includes the same QR code and logo.

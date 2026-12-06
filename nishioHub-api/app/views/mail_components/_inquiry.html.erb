@@ -1,0 +1,9 @@
+<table role="presentation" width="100%" cellpadding="8" cellspacing="0" style="margin:20px 0;background:#F5F1FF;font-size:14px;line-height:1.6">
+  <tr><td style="width:95px;font-weight:bold;vertical-align:top">From</td><td><%= @inquiry.name %></td></tr>
+  <tr><td style="font-weight:bold;vertical-align:top">Email</td><td><%= @inquiry.email %></td></tr>
+  <% if @inquiry.phone_number.present? %><tr><td style="font-weight:bold;vertical-align:top">Phone</td><td><%= @inquiry.phone_number %></td></tr><% end %>
+  <tr><td style="font-weight:bold;vertical-align:top">Inquiry Type</td><td><%= @inquiry.category.humanize %></td></tr>
+  <tr><td style="font-weight:bold;vertical-align:top">Subject</td><td><%= @inquiry.subject %></td></tr>
+</table>
+<h2 style="font-size:18px;margin:20px 0 10px">Message</h2>
+<div style="padding:16px;border:1px solid #E5DFFF;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.8"><%= @inquiry.message %></div>

@@ -23,7 +23,7 @@ class Role < ApplicationRecord
   def effective_permissions
     return Administration::PERMISSIONS.keys if canonical_name == 'superadmin'
     return permissions if permissions.is_a?(Array)
-    canonical_name == 'admin' ? Administration::PERMISSIONS.keys : []
+    canonical_name == 'admin' ? Administration::PERMISSIONS.keys.reject { |key| key.start_with?('finance.') } : []
   end
 
   private

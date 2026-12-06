@@ -1,5 +1,6 @@
 module Administration
   PERMISSIONS = {
+    'finance.read'=>'View financial operations and reports', 'finance.configure'=>'Configure plans, pricing and commission rules', 'finance.approve'=>'Approve financial requests and reconciliation', 'finance.gateway'=>'Manage payment gateway operations',
     'dashboard.read' => 'View the platform dashboard and operational records', 'dashboard.manage' => 'Manage programs, sessions, events and platform resources',
     'users.read' => 'View users and account details', 'users.create' => 'Create users',
     'users.update' => 'Edit users and role assignments', 'users.status' => 'Activate or deactivate users',

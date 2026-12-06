@@ -1,4 +1,13 @@
 class Notification < ApplicationRecord
+  after_create do
+    transactional=source_key.to_s.match?(/\A(?:booking-\d|event-registration-\d|event-\d+-update-|certificate-\d|achievement-awarded-\d|mentor-application-review-)/)
+    if created_at >= 10.minutes.ago && !transactional
+      email_category={'mentorship'=>'mentorship','learning'=>'learning','events'=>'events'}.fetch(category,'general')
+      email_category='achievements' if topic=='goals'
+      email_category='general' if source_key.to_s.start_with?('chat-message-')
+      EmailDelivery.record!(event:'notification',recipient:user.email,user:user,source:self,category:email_category,key:"notification-#{id}")
+    end
+  end
   CATEGORIES = %w[mentorship learning events system].freeze
   belongs_to :user
   validates :read, inclusion: { in: [true, false] }

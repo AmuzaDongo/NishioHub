@@ -101,7 +101,7 @@ class Api::V1::MentorshipControllerTest < ActionDispatch::IntegrationTest
 
   test "mentor can accept a request using the existing booking API" do
     service = create_service(mentor: @mentor)
-    booking = create_booking(service: service, mentor: @mentor, mentee: @mentee)
+    booking = create_booking(service: service, mentor: @mentor, mentee: @mentee, payment_status: "completed")
     patch "/api/v1/bookings/#{booking.id}", headers: auth_headers(@other), params: { status: "confirmed" }, as: :json
     assert_response :not_found
     patch "/api/v1/bookings/#{booking.id}", headers: auth_headers(@mentor), params: { status: "confirmed" }, as: :json

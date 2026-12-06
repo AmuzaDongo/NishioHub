@@ -30,7 +30,7 @@ jobs:
           cache-dependency-path: nishioHub-ui/package-lock.json
       - run: npm ci
         working-directory: nishioHub-ui
-      - run: npm run typecheck && npm run lint && npm run build
+      - run: node tests/video-source.test.mjs && node tests/communications-api.test.mjs && node tests/integrations-api.test.mjs && node tests/contact-inquiry.test.mjs && node tests/admin-contact-api.test.mjs && node tests/mentor-discovery-api.test.mjs && node tests/public-mentor-api.test.mjs && node tests/billing-api.test.mjs && node tests/pricing-display.test.mjs && node tests/admin-plans-api.test.mjs && npm run typecheck && npm run lint && npm run build
         working-directory: nishioHub-ui
   api:
     # Ruby 3.3.6 is available on this image; ubuntu-latest now resolves to 26.04.
@@ -56,6 +56,7 @@ jobs:
           ruby-version: '3.3.6'
           bundler-cache: true
           working-directory: nishioHub-api
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends imagemagick
       - run: bin/rails db:migrate && bin/rails test
         working-directory: nishioHub-api
   deploy:

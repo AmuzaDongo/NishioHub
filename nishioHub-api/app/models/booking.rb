@@ -1,5 +1,18 @@
 class Booking < ApplicationRecord
+  after_save do
+    if previously_new_record? || saved_change_to_status? || saved_change_to_scheduled_at?
+      [mentor,mentee].each do |recipient|
+        EmailDelivery.record!(event:'session_updated',recipient:recipient.email,user:recipient,source:self,key:"session-#{id}-#{updated_at.to_f}-#{recipient.id}")
+      end
+    end
+  end
   attr_accessor :skip_participant_notifications
+  before_destroy do
+    if Billing::Order.where(source:self).exists?
+      errors.add(:base,'Bookings with financial records must be cancelled rather than deleted')
+      throw :abort
+    end
+  end
   STATUSES = %w[pending confirmed completed cancelled].freeze
 
   belongs_to :session_category, class_name: 'Category', optional: true

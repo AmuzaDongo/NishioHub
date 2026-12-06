@@ -199,7 +199,7 @@ export default function PartnerWithUs() {
     requestAnimationFrame(() => {
       document
         .getElementById("partnership-inquiry")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        ?.scrollIntoView({ behavior: "auto", block: "start" });
       document
         .getElementById(focus ? "partner-focus" : "partner-organization_name")
         ?.focus({ preventScroll: true });

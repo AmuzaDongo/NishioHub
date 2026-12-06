@@ -48,7 +48,7 @@ class Api::V1::BookingsController < ApplicationController
     return render_error("You cannot book your own service", :forbidden) if service.mentor_id == current_user.id
 
     mentor_profile = service.mentor.mentor_profile
-    unless mentor_profile&.accepting_bookings
+    unless service.mentor.is_active? && mentor_profile&.is_published && mentor_profile.accepting_bookings
       return render_error("This mentor is not accepting bookings", :unprocessable_entity)
     end
 
@@ -72,12 +72,27 @@ class Api::V1::BookingsController < ApplicationController
       status: "pending",
       scheduled_at: scheduled_at,
       duration: service.duration,
+      billing_currency: mentor_profile.currency,
       total_price: service.price,
       payment_status: "pending"
     )
 
     Booking.transaction do
       User.where(id: [service.mentor_id, current_user.id]).order(:id).lock.load
+      service.reload
+      mentor_profile.reload
+      unless service.is_active? && service.mentor.reload.is_active? && mentor_profile.is_published && mentor_profile.accepting_bookings
+        return render_error('This session is no longer available', :unprocessable_entity)
+      end
+      booking.assign_attributes(duration: service.duration, total_price: service.price)
+      if slot
+        slot.lock!
+        if slot.is_booked || slot.starts_at <= Time.current || slot.starts_at + service.duration.minutes > slot.ends_at
+          return render_error('This availability slot is no longer available or is too short for the session', :unprocessable_entity)
+        end
+        scheduled_at = slot.starts_at
+        booking.scheduled_at = scheduled_at
+      end
       if BookingSchedule.conflict?(mentor_id: service.mentor_id, mentee_id: current_user.id, starts_at: scheduled_at, duration: service.duration)
         return render_error('The mentor or mentee already has a session at this time', :unprocessable_entity)
       end
@@ -97,6 +112,9 @@ class Api::V1::BookingsController < ApplicationController
     return render_error("Invalid status", :unprocessable_entity) unless Booking::STATUSES.include?(new_status)
     return render_error("You cannot change this booking to #{new_status}", :forbidden) unless allowed_transition?(new_status)
 
+    if new_status.in?(%w[confirmed completed]) && @booking.total_price.positive? && @booking.payment_status!='completed'
+      return render_error('Verified payment is required before confirming a paid session',:payment_required)
+    end
     @booking.update!(status: new_status)
     render json: BookingSerializer.new(@booking).as_json, status: :ok
   end

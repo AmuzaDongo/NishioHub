@@ -262,7 +262,7 @@ export default function PublicLearningResources() {
     setParams(next, { replace: true, preventScrollReset: true });
   }
   function scroll() {
-    results.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    results.current?.scrollIntoView({ behavior: "auto", block: "start" });
   }
   function filter(changes: Record<string, string>) {
     update(changes);

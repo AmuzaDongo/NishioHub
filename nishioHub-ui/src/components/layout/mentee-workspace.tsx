@@ -39,10 +39,12 @@ export function MenteeWorkspace({ children, title, name, avatar, activePage, sea
     { label:'My Profile',icon:UserRound,to:'/profile' },
     { label:'Messages',icon:MessageSquare,to:'/messages',page:'messages' },
     { label:'Notifications',icon:Bell,to:'/notifications',page:'notifications' },
+    { label:'Payments & Billing',icon:Settings,to:'/billing' },
     { label:'Settings',icon:Settings,to:'/settings',page:'settings' },
   ] : mentorNotifications ? [
     { label: "Overview", icon: Home, to: "/dashboard" },
     { label: "My Profile", icon: UserRound, to: "/mentor/profile" },
+    { label: "Earnings & Payments", icon: Settings, to: "/mentor/earnings" },
     { label: "My Mentorship", icon: Users, to: "/mentor/mentorship" },
     { label: "My Sessions", icon: CalendarDays, to: "/bookings" },
     { label: "Messages", icon: MessageSquare, to: "/messages", page: "messages" },

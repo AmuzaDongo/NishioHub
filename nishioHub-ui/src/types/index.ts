@@ -87,6 +87,7 @@ export interface Booking {
   scheduledAt: Date;
   duration: number;
   totalPrice: number;
+  currency?: string;
   paymentStatus: 'pending' | 'completed' | 'refunded';
   createdAt: Date;
   updatedAt: Date;
@@ -132,6 +133,8 @@ export interface MentorProfile {
   user_id: number;
   name: string;
   headline: string;
+  industry?: string | null;
+  mentorship_formats?: string[];
   bio: string | null;
   hourly_rate: number | null;
   currency: string;
@@ -157,6 +160,8 @@ export interface MentorProfile {
 export interface MentorProfileUpdate {
   name?: string;
   headline?: string;
+  industry?: string;
+  mentorship_formats?: string[];
   bio?: string;
   hourly_rate?: number;
   currency?: string;

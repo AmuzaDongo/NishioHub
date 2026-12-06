@@ -47,9 +47,18 @@ class Api::V1::EventsController < ApplicationController
       return render_error("This event is not open for registration", :unprocessable_entity) unless @event.status == "published"
       return render_error("This event has ended", :unprocessable_entity) if @event.ends_at <= Time.current
 
+      offering=Billing::Offering.find_by(source:@event,published:true)
+      if offering && offering.amount.positive? && !Billing::Order.where(source:offering,beneficiary:current_user,status:'paid').exists?
+        return render_error('Verified payment is required for this event. Payment does not override event capacity.', :payment_required)
+      end
       registration = current_user.event_registrations.find_by(event: @event)
       unless registration&.status == "registered"
-        if @event.capacity && @event.event_registrations.where(status: "registered").count >= @event.capacity
+        reserved=0
+        if offering
+          registered_ids=@event.event_registrations.where(status:'registered').pluck(:user_id)
+          reserved=Billing::Order.where(source:offering,status:%w[pending paid]).where('expires_at > ? OR status = ?',Time.current,'paid').where.not(beneficiary_id:registered_ids+[current_user.id]).distinct.count(:beneficiary_id)
+        end
+        if @event.capacity && @event.event_registrations.where(status: "registered").count+reserved >= @event.capacity
           return render_error("This event is full", :unprocessable_entity)
         end
         registration ||= current_user.event_registrations.new(event: @event)

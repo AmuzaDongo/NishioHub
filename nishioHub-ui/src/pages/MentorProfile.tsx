@@ -1,364 +1,67 @@
-import { PageLoader } from '@/components/loaders/PageLoader';
-import { MainLayout } from "@/components/layout/main-layout";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useAuth } from "@/lib/auth-context";
-import { useServices } from "@/lib/services-context";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Calendar, Clock, MapPin, MessageSquare, Star } from "lucide-react";
-import { useEffect } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
-import { Helmet } from "react-helmet-async";
-import { roleName } from "@/lib/utils";
-
-export default function MentorProfilePage() {
-  const { mentorId } = useParams<{ mentorId: string }>();
-  const { getMentorById, getServicesByMentor, getReviewsForMentor, isLoading } = useServices();
-  const { user } = useAuth();
-  const navigate = useNavigate();
-
-  const mentor = mentorId ? getMentorById(mentorId) : undefined;
-  const mentorServices = mentor ? getServicesByMentor(String(mentor.id)) : [];
-  const mentorReviews = mentor ? getReviewsForMentor(String(mentor.id)) : [];
-
-  useEffect(() => {
-    if (!mentorId) navigate("/services");
-  }, [mentorId, navigate]);
-  
-  if (isLoading) {
-    return (
-      <MainLayout>
-        <div className="container mx-auto py-12 px-4 text-center">
-          <PageLoader label="Loading mentor profile..."/>
-        </div>
-      </MainLayout>
-    );
-  }
-  
-  if (!mentor) {
-    return (
-      <MainLayout>
-        <div className="container mx-auto py-12 px-4 text-center">
-          <h2 className="text-2xl font-bold mb-4">Mentor Not Found</h2>
-          <p className="mb-6">The mentor profile you're looking for doesn't exist or has been removed.</p>
-          <Button asChild>
-            <Link to="/services">Browse All Mentors</Link>
-          </Button>
-        </div>
-      </MainLayout>
-    );
-  }
-  
-  const averageRating = mentorReviews.length > 0
-    ? mentorReviews.reduce((sum, review) => sum + review.rating, 0) / mentorReviews.length
-    : 0;
-    
-  const formatRating = (rating: number) => {
-    return rating.toFixed(1);
-  };
-  
-  const renderStars = (rating: number) => {
-    return (
-      <div className="flex items-center">
-        {[1, 2, 3, 4, 5].map((star) => (
-          <Star
-            key={star}
-            className={`w-4 h-4 ${
-              star <= rating
-                ? "text-yellow-500 fill-yellow-500"
-                : "text-gray-300"
-            }`}
-          />
-        ))}
-      </div>
-    );
-  };
-  
-  return (
-    <MainLayout>
-      <Helmet>
-        <title>{mentor.name} - Mentor Profile - nishioHub</title>
-      </Helmet>
-      
-      {/* Hero Section */}
-      <section className="bg-gradient-to-br from-primary/10 to-accent/10 py-12">
-        <div className="container mx-auto px-4">
-          <div className="flex flex-col md:flex-row items-center md:items-start gap-8">
-            <div className="relative">
-              <Avatar className="w-40 h-40 border-4 border-background">
-                <AvatarImage src={mentor.avatar} alt={mentor.name} />
-                <AvatarFallback className="text-4xl">{mentor.name?.charAt(0) || "?"}</AvatarFallback>
-              </Avatar>
-              {mentor.isVerified && (
-                <Badge className="absolute bottom-0 right-0">Verified</Badge>
-              )}
-            </div>
-            
-            <div className="md:flex-1 text-center md:text-left">
-              <h1 className="text-3xl md:text-4xl font-bold mb-2">{mentor.name}</h1>
-              <p className="text-xl text-primary mb-4">{mentor.title}</p>
-              
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 mb-6">
-                <div className="flex items-center">
-                  <MapPin className="w-4 h-4 mr-1 text-muted-foreground" />
-                  <span>{mentor.location}</span>
-                </div>
-                
-                <div className="flex items-center">
-                  <Star className="w-4 h-4 mr-1 text-yellow-500" />
-                  <span>
-                    {formatRating(averageRating)} ({mentorReviews.length} reviews)
-                  </span>
-                </div>
-                
-                <div className="flex items-center">
-                  <Clock className="w-4 h-4 mr-1 text-muted-foreground" />
-                  <span>{mentor.yearsOfExperience}+ years experience</span>
-                </div>
-              </div>
-              
-              <div className="flex flex-wrap gap-2 justify-center md:justify-start mb-6">
-                {(mentor.skills || []).map((skill, index) => (
-                  <Badge key={index} variant="secondary">
-                    {skill}
-                  </Badge>
-                ))}
-              </div>
-              
-              <div className="flex flex-col sm:flex-row gap-4 justify-center md:justify-start">
-                <Button asChild>
-                  <Link to={`/messages?userId=${mentor.id}`}>
-                    <MessageSquare className="mr-2 h-4 w-4" />
-                    Message
-                  </Link>
-                </Button>
-                {user && roleName(user) === "mentee" && (
-                  <Button variant="outline" asChild>
-                    <Link to={`/services?mentorId=${mentor.id}`}>
-                      View Services
-                    </Link>
-                  </Button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-      
-      {/* Main Content */}
-      <section className="container mx-auto py-12 px-4">
-        <div className="grid md:grid-cols-3 gap-10">
-          {/* Sidebar */}
-          <div className="md:col-span-1 space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>About</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground mb-6">
-                  {mentor.bio}
-                </p>
-                
-                <div className="space-y-4">
-                  <div>
-                    <h4 className="text-sm font-medium mb-2">Languages</h4>
-                    <div className="flex flex-wrap gap-2">
-                      {(mentor.languages || []).map((language, index) => (
-                        <Badge key={index} variant="outline">
-                          {language}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                  
-                  <div>
-                    <h4 className="text-sm font-medium mb-2">Education</h4>
-                    <ul className="space-y-2">
-                      {(mentor.education || []).map((edu, index) => (
-                        <li key={index} className="text-sm">
-                          <p className="font-medium">{edu.degree}</p>
-                          <p className="text-muted-foreground">{edu.institution}, {edu.year}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            
-            <Card>
-              <CardHeader>
-                <CardTitle>Experience</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-4">
-                  {(mentor.experience || []).map((exp, index) => (
-                    <li key={index}>
-                      <p className="font-medium">{exp.title}</p>
-                      <p className="text-muted-foreground">{exp.company}</p>
-                      <p className="text-sm text-muted-foreground">{exp.period}</p>
-                      <p className="text-sm mt-1">{exp.description}</p>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          </div>
-          
-          {/* Main Content */}
-          <div className="md:col-span-2">
-            <Tabs defaultValue="services">
-              <TabsList className="mb-6">
-                <TabsTrigger value="services">Services</TabsTrigger>
-                <TabsTrigger value="reviews">Reviews</TabsTrigger>
-              </TabsList>
-              
-              <TabsContent value="services" className="space-y-6">
-                <h2 className="text-2xl font-bold mb-6">Available Services</h2>
-                
-                {mentorServices.length > 0 ? (
-                  <div className="grid md:grid-cols-2 gap-4">
-                    {mentorServices.map((service) => (
-                      <Card key={service.id} className="overflow-hidden">
-                        <div className="h-40 overflow-hidden">
-                          <img 
-                            src={service.image} 
-                            alt={service.title}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        <CardHeader>
-                          <CardTitle className="text-xl">{service.title}</CardTitle>
-                          <CardDescription>{service.shortDescription}</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                          <div className="flex justify-between items-center mb-4">
-                            <p className="text-xl font-bold">${service.price}</p>
-                            <Badge>{service.category}</Badge>
-                          </div>
-                          <Button className="w-full" asChild>
-                            <Link to={`/services/${service.id}`}>
-                              View Details
-                            </Link>
-                          </Button>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                ) : (
-                  <Card>
-                    <CardContent className="py-8 text-center">
-                      <p>This mentor hasn't added any services yet.</p>
-                    </CardContent>
-                  </Card>
-                )}
-              </TabsContent>
-              
-              <TabsContent value="reviews">
-                <h2 className="text-2xl font-bold mb-6">Client Reviews</h2>
-                
-                <div className="mb-8">
-                  <div className="flex items-center gap-4 mb-4">
-                    <div className="flex items-center">
-                      <Star className="w-6 h-6 text-yellow-500 fill-yellow-500" />
-                      <span className="text-2xl font-bold ml-2">{formatRating(averageRating)}</span>
-                    </div>
-                    <p className="text-muted-foreground">Based on {mentorReviews.length} reviews</p>
-                  </div>
-                  
-                  <div className="flex gap-2">
-                    {[5, 4, 3, 2, 1].map((rating) => {
-                      const count = mentorReviews.filter(r => Math.floor(r.rating) === rating).length;
-                      const percentage = mentorReviews.length > 0 
-                        ? (count / mentorReviews.length) * 100
-                        : 0;
-                      
-                      return (
-                        <div key={rating} className="flex-1">
-                          <div className="flex items-center mb-1">
-                            <span className="text-sm mr-1">{rating}</span>
-                            <Star className="w-3 h-3" />
-                          </div>
-                          <div className="h-2 bg-muted rounded-full overflow-hidden">
-                            <div 
-                              className="h-full bg-yellow-500" 
-                              style={{ width: `${percentage}%` }}
-                            ></div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-                
-                {mentorReviews.length > 0 ? (
-                  <div className="space-y-6">
-                    {mentorReviews.map((review) => {
-                      const reviewUser = review.mentee;
-                      
-                      return (
-                        <Card key={review.id}>
-                          <CardContent className="pt-6">
-                            <div className="flex justify-between mb-4">
-                              <div className="flex items-center">
-                                <Avatar className="h-10 w-10 mr-3">
-                                  <AvatarImage src={reviewUser?.avatar} />
-                                  <AvatarFallback>
-                                    {reviewUser?.name?.charAt(0) || "U"}
-                                  </AvatarFallback>
-                                </Avatar>
-                                <div>
-                                  <p className="font-medium">{reviewUser?.name}</p>
-                                  <div className="flex items-center">
-                                    {renderStars(review.rating)}
-                                  </div>
-                                </div>
-                              </div>
-                              <div className="text-sm text-muted-foreground">
-                                <Calendar className="inline w-3 h-3 mr-1" />
-                                {review.date}
-                              </div>
-                            </div>
-                            <p className="mb-2 font-medium">{review.title}</p>
-                            <p className="text-muted-foreground">{review.content}</p>
-                          </CardContent>
-                        </Card>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <Card>
-                    <CardContent className="py-8 text-center">
-                      <p>This mentor hasn't received any reviews yet.</p>
-                    </CardContent>
-                  </Card>
-                )}
-              </TabsContent>
-            </Tabs>
-          </div>
-        </div>
-      </section>
-      
-      {/* CTA Section */}
-      <section className="bg-muted/30 py-16">
-        <div className="container mx-auto px-4 text-center">
-          <h2 className="text-3xl font-bold mb-4">Ready to Connect?</h2>
-          <p className="text-muted-foreground mb-8 max-w-2xl mx-auto">
-            Take the first step towards achieving your goals with personalized mentorship.
-          </p>
-          <div className="flex flex-col sm:flex-row justify-center gap-4">
-            <Button size="lg" asChild>
-              <Link to={`/services?mentorId=${mentor.id}`}>Book a Session</Link>
-            </Button>
-            <Button size="lg" variant="outline" asChild>
-              <Link to={`/messages?userId=${mentor.id}`}>Send a Message</Link>
-            </Button>
-          </div>
-        </div>
-      </section>
-    </MainLayout>
-  );
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Helmet } from 'react-helmet-async';
+import { toast } from 'sonner';
+import { ArrowRight, BadgeCheck, BookOpen, BriefcaseBusiness, CalendarDays, Check, ChevronRight, Clock3, Code, CreditCard, GraduationCap, Heart, Home, Info, Languages, MapPin, MessageCircle, Monitor, Share2, Star, Target, Trophy, Users, Video } from 'lucide-react';
+import { MainLayout } from '@/components/layout/main-layout';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ButtonLoader } from '@/components/loaders/ButtonLoader';
+import { useAuth } from '@/lib/auth-context';
+import { hasRole, isPlatformAdmin } from '@/lib/utils';
+import { assetUrl, usePlatform } from '@/lib/platform-context';
+import { operationError } from '@/components/admin/dashboard-operations';
+import { getSavedMentors, saveMentor } from '@/lib/mentor-discovery-api';
+import { createOrder } from '@/lib/billing-api';
+import { createConversation } from '@/lib/messages-api';
+import { bookMentorSession, getPublicMentor, sessionSlots } from '@/lib/public-mentor-api';
+const panel='rounded-2xl border border-violet-100 bg-white shadow-sm';
+const primary='inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-violet-600 to-violet-800 px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50';
+const outline='inline-flex items-center justify-center gap-2 rounded-xl border border-violet-600 bg-white px-5 py-3 text-sm font-bold text-violet-700 hover:bg-violet-50 disabled:opacity-50';
+const formats:Record<string,string>={online:'Online',in_person:'In-person',hybrid:'Hybrid'};
+const tabs=[['overview','Overview'],['sessions','Sessions & Pricing'],['reviews','Reviews'],['programs','Programs'],['resources','Resources']] as const;
+function ProfileSkeleton(){return <div role="status" aria-label="Loading mentor profile" className="mx-auto max-w-[1536px] space-y-6 p-6"><div className="grid gap-6 lg:grid-cols-[2fr_1fr]"><div className="flex gap-5"><Skeleton className="h-64 w-1/3 rounded-2xl"/><div className="flex-1 space-y-4">{[1,2,3,4,5].map(i=><Skeleton key={i} className="h-8 w-full"/>)}</div></div><Skeleton className="h-64 rounded-2xl"/></div><Skeleton className="h-12"/><div className="grid gap-6 md:grid-cols-2">{[1,2,3,4].map(i=><Skeleton key={i} className="h-52 rounded-2xl"/>)}</div></div>}
+export default function MentorProfilePage(){
+ const {mentorId}=useParams();const id=Number(mentorId);const [params,setParams]=useSearchParams();const navigate=useNavigate();const client=useQueryClient();const {user}=useAuth();const platform=usePlatform();
+ const [tab,setTab]=useState('overview');const [serviceId,setServiceId]=useState(0);const [slotId,setSlotId]=useState(0);const [bookingOpen,setBookingOpen]=useState(false);const [busy,setBusy]=useState(false);const lock=useRef(false);const [error,setError]=useState('');const [booked,setBooked]=useState(false);const bookingSection=useRef<HTMLDivElement>(null);
+ const query=useQuery({queryKey:['public-mentor',id],queryFn:()=>getPublicMentor(id),enabled:Number.isInteger(id)&&id>0,refetchInterval:60000});
+ const saved=useQuery({queryKey:['saved-mentors',user?.id],queryFn:getSavedMentors,enabled:!!user?.access_token});const mentor=query.data;
+ useEffect(()=>{setTab('overview');setServiceId(0);setSlotId(0);setBookingOpen(false);setBooked(false);setError('')},[id]);
+ const service=mentor?.services.find(item=>item.id===serviceId)||mentor?.services[0];const slots=mentor&&service?sessionSlots(mentor.availability,service.duration):[];const slot=slots.find(item=>item.id===slotId);const self=Number(user?.id)===id;const canBook=!!mentor?.acceptingBookings&&!!service&&!self&&platform.matching_enabled;
+ const date=(value:string)=>new Intl.DateTimeFormat(platform.language,{timeZone:platform.timezone,weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(value));
+ const money=(value:number)=>new Intl.NumberFormat(platform.language,{style:'currency',currency:mentor?.currency||'USD',maximumFractionDigits:2}).format(value);
+ const login=(action?:string)=>navigate(`/login?return_to=${encodeURIComponent(`/mentors/${id}${action?'?action='+action:''}`)}`);
+ const run=async(action:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await action()}catch(cause){const message=operationError(cause);setError(message);toast.error(message)}finally{lock.current=false;setBusy(false)}};
+ const openBooking=()=>{if(!user?.access_token){login('book');return}if(!hasRole(user,'mentee')){toast.error('Session booking is available to learner accounts.');return}setError('');setBooked(false);setSlotId(0);setBookingOpen(true)};
+ useEffect(()=>{if(params.get('action')==='book'&&user?.access_token&&mentor){setParams({},{replace:true});if(hasRole(user,'mentee')&&!self&&mentor.acceptingBookings){setBookingOpen(true)}}},[params,user,mentor,self,setParams]);
+ const message=()=>{if(!user?.access_token){login('message');return}run(async()=>{const conversation=await createConversation([id]);await client.invalidateQueries({queryKey:['conversations']});navigate(`${isPlatformAdmin(user)?'/admin/messages':'/messages'}/${conversation.id}`)})};
+ const favorite=()=>{if(!user?.access_token){login();return}run(async()=>{const marked=saved.data?.mentor_ids.includes(id)??false;await saveMentor(id,!marked);client.setQueryData<{mentor_ids:number[]}>(['saved-mentors',user.id],old=>({mentor_ids:marked?(old?.mentor_ids??[]).filter(value=>value!==id):[...new Set([...(old?.mentor_ids??[]),id])]}));toast.success(marked?'Profile removed from saved mentors':'Mentor saved')})};
+ const share=()=>run(async()=>{const url=`${window.location.origin}/mentors/${id}`;try{if(navigator.share)await navigator.share({title:mentor?.name,url});else{await navigator.clipboard.writeText(url);toast.success('Profile link copied')}}catch(cause){if((cause as Error).name!=='AbortError')throw cause}});
+ if(!Number.isInteger(id)||id<1)return <MainLayout announcement={false}><div className="p-12 text-center"><h1 className="text-2xl font-bold">Mentor not found</h1><Link to="/services" className="text-violet-700 underline">Browse mentors</Link></div></MainLayout>;
+ if(query.isPending)return <MainLayout announcement={false}><ProfileSkeleton/></MainLayout>;
+ if(query.isError||!mentor){const missing=(query.error as {response?:{status:number}})?.response?.status===404;return <MainLayout announcement={false}><div role="alert" className="p-12 text-center"><h1 className="text-2xl font-bold">{missing?'Mentor not found':'Profile could not be loaded'}</h1><p className="my-4">{missing?'This profile is no longer publicly available.':'Please try again in a moment.'}</p>{!missing&&<button className={outline} onClick={()=>query.refetch()}>Retry</button>}<Link to="/services" className="ml-4 text-violet-700 underline">Browse mentors</Link></div></MainLayout>}
+ const marked=saved.data?.mentor_ids.includes(id)??false;const nextSlot=[...mentor.availability].filter(item=>Date.parse(item.starts_at)>Date.now()).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at))[0];
+ return <MainLayout announcement={false}><Helmet><title>{mentor.name} | Mentor Profile | {platform.platform_name}</title><meta name="description" content={mentor.bio?.slice(0,160)||`Meet ${mentor.name} on ${platform.platform_name}.`}/></Helmet><div className="bg-[#fefeff] text-[#100b3f]">
+ <div className="border-y border-violet-100 bg-violet-50/40"><div className="mx-auto flex max-w-[1536px] flex-wrap items-center justify-between gap-3 px-5 py-4 lg:px-10"><nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm"><Link to="/" aria-label="Home"><Home size={20}/></Link><ChevronRight size={15}/><Link to="/services">Find Mentors</Link><ChevronRight size={15}/><span className="font-semibold">Mentor Profile</span></nav><div className="flex gap-6 text-sm"><button className="flex items-center gap-2" disabled={busy} onClick={share}><Share2 size={19}/>Share Profile</button><button className="flex items-center gap-2 disabled:opacity-40" aria-pressed={marked} disabled={busy||(!!user&&(saved.isPending||saved.isError))} onClick={favorite}><Heart size={21} className="text-violet-800" fill={marked?'currentColor':'none'}/>{marked?'Saved':'Save'}</button></div></div></div>
+ <div className="mx-auto grid max-w-[1536px] gap-7 px-5 py-5 lg:grid-cols-[minmax(0,2.1fr)_minmax(300px,1fr)] lg:px-10">
+ <div className="min-w-0"><section className="flex flex-col gap-6 sm:flex-row"><div className="relative shrink-0"><Avatar className="h-64 w-full rounded-2xl sm:w-60 xl:h-64 xl:w-64"><AvatarImage src={assetUrl(mentor.avatar)} alt={mentor.name} className="object-cover"/><AvatarFallback className="rounded-2xl bg-violet-100 text-5xl text-violet-700">{mentor.name.split(' ').map(part=>part[0]).slice(0,2).join('')}</AvatarFallback></Avatar>{mentor.isVerified&&<span className="absolute bottom-3 right-3 rounded-full border-2 border-white bg-green-600 p-1.5 text-white"><Check size={22}/></span>}</div>
+ <div className="min-w-0 flex-1">{mentor.isVerified&&<span className="inline-flex items-center gap-1 rounded-lg bg-violet-100 px-3 py-1 text-xs font-bold text-violet-800"><BadgeCheck size={17}/>Verified Mentor</span>}<h1 className="mt-2 text-3xl font-extrabold tracking-tight xl:text-4xl">{mentor.name}</h1><p className="mt-2 text-sm">{mentor.title}{mentor.industry&&` | ${mentor.industry}`}</p><div className="my-4 flex flex-wrap gap-2">{[{Icon:Star,text:mentor.rating!==null?`${mentor.rating.toFixed(1)} (${mentor.reviewCount} reviews)`:'No reviews yet'},{Icon:Users,text:`${mentor.mentees_supported} mentees supported`},{Icon:BriefcaseBusiness,text:`${mentor.yearsOfExperience} years experience`}].map(({Icon,text})=><span key={text} className="flex items-center gap-2 rounded-xl border border-violet-100 px-3 py-2 text-xs"><Icon size={19} className={Icon===Star?'fill-amber-400 text-amber-400':'text-violet-700'}/>{text}</span>)}</div><div className="flex flex-wrap gap-2">{mentor.skills.map(skill=><span key={skill} className="rounded-lg bg-violet-100 px-3 py-1 text-xs">{skill}</span>)}</div><div className="mt-5 flex flex-wrap gap-4 text-xs">{mentor.location&&<span className="flex items-center gap-2"><MapPin size={20} className="text-violet-800"/>{mentor.location}</span>}<span className="flex items-center gap-2"><Monitor size={20} className="text-violet-800"/>{mentor.mentorship_formats.map(value=>formats[value]||value).join(' / ')}</span>{mentor.languages.length>0&&<span className="flex items-center gap-2"><Languages size={20} className="text-violet-800"/>{mentor.languages.join(', ')}</span>}</div></div></section>
+ <nav aria-label="Mentor profile sections" className="my-5 flex overflow-x-auto border-b border-violet-100">{tabs.map(([key,title])=><button key={key} aria-current={tab===key?'page':undefined} className={`shrink-0 border-b-[3px] px-5 py-4 text-sm font-bold ${tab===key?'border-violet-700 text-violet-700':'border-transparent'}`} onClick={()=>setTab(key)}>{title}{key==='reviews'?` (${mentor.reviewCount})`:''}</button>)}</nav>
+ {tab==='overview'&&<div className="space-y-5"><div className="grid gap-4 xl:grid-cols-[2.3fr_1fr]"><section className={`${panel} p-5`}><h2 className="text-xl font-extrabold">About {mentor.name.split(' ')[0]}</h2><p className="mt-3 whitespace-pre-line text-sm leading-relaxed">{mentor.bio||'This mentor has not added a biography yet.'}</p><h3 className="mb-3 mt-5 font-extrabold">My Focus Areas</h3>{mentor.skills.length?<div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">{mentor.skills.slice(0,10).map((skill,index)=>{const Icon=[Code,Users,BriefcaseBusiness,Target,GraduationCap][index%5];return <div key={skill} className="rounded-xl border border-violet-100 bg-violet-50/40 p-3 text-center text-xs"><Icon className="mx-auto mb-2 text-violet-700" size={28}/>{skill}</div>})}</div>:<p className="text-sm text-slate-500">Focus areas have not been added.</p>}</section><section className={`${panel} space-y-4 p-5`}><h2 className="text-lg font-extrabold">At a Glance</h2>{[{Icon:BadgeCheck,text:mentor.isVerified?'Verified Mentor':'Mentor'},{Icon:GraduationCap,text:mentor.education[0]?.degree},{Icon:BriefcaseBusiness,text:mentor.title},{Icon:Clock3,text:`${mentor.yearsOfExperience} years in industry`},{Icon:Users,text:`${mentor.mentees_supported} mentees supported`},{Icon:Trophy,text:mentor.rating!==null?`${mentor.rating} / 5 (${mentor.reviewCount} reviews)`:'No reviews yet'}].filter(item=>item.text).map(({Icon,text},index)=><p key={index} className="flex items-start gap-3 text-xs"><Icon size={20} className="shrink-0 text-violet-700"/>{text}</p>)}</section></div>
+ <div className="grid gap-4 sm:grid-cols-2"><section className={`${panel} p-5`}><h2 className="mb-5 flex items-center gap-3 text-xl font-extrabold"><BriefcaseBusiness className="text-violet-700"/>Experience</h2>{mentor.experience.length?mentor.experience.map((item,index)=><div key={index} className="relative ml-2 border-l border-violet-100 pb-5 pl-5 text-sm"><span className="absolute -left-1.5 top-1 size-3 rounded-full bg-violet-700"/><h3 className="font-bold">{item.title}</h3><p className="mt-1">{item.company}{item.period&&` · ${item.period}`}</p>{item.description&&<p className="mt-2 text-xs text-slate-600">{item.description}</p>}</div>):<p className="text-sm text-slate-500">Experience has not been added yet.</p>}</section><section className={`${panel} p-5`}><h2 className="mb-5 flex items-center gap-3 text-xl font-extrabold"><GraduationCap className="text-violet-700"/>Education</h2>{mentor.education.length?mentor.education.map((item,index)=><div key={index} className="mb-5 flex gap-3 text-sm"><GraduationCap size={21} className="shrink-0 text-violet-700"/><div className="flex-1"><h3 className="font-bold">{item.degree}</h3><p className="mt-1">{item.institution}</p></div><span className="text-xs">{item.year}</span></div>):<p className="text-sm text-slate-500">Education has not been added yet.</p>}</section></div></div>}
+ {tab==='sessions'&&<section className={`${panel} space-y-4 p-5`}><h2 className="text-xl font-extrabold">Sessions & Pricing</h2>{mentor.services.map(item=><article key={item.id} className="rounded-xl border border-violet-100 p-4"><div className="flex flex-wrap justify-between gap-2"><h3 className="font-bold">{item.title}</h3><strong className="text-violet-700">{money(item.price)} / {item.duration} min</strong></div><p className="my-3 whitespace-pre-line text-sm text-slate-600">{item.description}</p><button className={outline} disabled={busy||!mentor.acceptingBookings||self||!platform.matching_enabled} onClick={()=>{setServiceId(item.id);openBooking()}}>Choose Session<ArrowRight size={16}/></button></article>)}{!mentor.services.length&&<p className="text-sm">This mentor has not published any session options yet.</p>}</section>}
+ {tab==='reviews'&&<section className={`${panel} space-y-5 p-5`}><h2 className="text-xl font-extrabold">Learner Reviews ({mentor.reviewCount})</h2>{mentor.rating!==null&&<p className="flex items-center gap-2 text-xl font-bold"><Star className="fill-amber-400 text-amber-400"/>{mentor.rating} / 5</p>}{mentor.reviews.map(item=><article key={item.id} className="border-t border-violet-100 pt-4"><div className="flex items-center gap-3"><Avatar><AvatarImage src={assetUrl(item.mentee.avatar)}/><AvatarFallback>{item.mentee.name?.[0]||'L'}</AvatarFallback></Avatar><div><h3 className="text-sm font-bold">{item.mentee.name||'Learner'}</h3><p className="text-xs text-slate-500">{date(item.created_at)}</p></div><span className="ml-auto flex items-center gap-1 text-sm"><Star size={16} className="fill-amber-400 text-amber-400"/>{item.rating}/5</span></div><p className="mt-3 whitespace-pre-line text-sm">{item.comment}</p></article>)}{!mentor.reviews.length&&<p className="text-sm">This mentor has not received reviews yet.</p>}</section>}
+ {tab==='programs'&&<section className={`${panel} space-y-4 p-5`}><h2 className="text-xl font-extrabold">Programs ({mentor.programs_count})</h2>{mentor.programs.map(item=><Link key={item.id} to={`/programs/${item.id}`} className="block rounded-xl border border-violet-100 p-4 hover:bg-violet-50"><h3 className="flex justify-between font-bold">{item.title}<ArrowRight size={18}/></h3><p className="my-2 line-clamp-3 text-sm text-slate-600">{item.description}</p><span className="text-xs text-violet-700">{formats[item.delivery_mode]}</span></Link>)}{!mentor.programs.length&&<p className="text-sm">No active public programs are listed for this mentor.</p>}{mentor.programs_count>mentor.programs.length&&<p className="text-xs text-slate-500">Showing the first {mentor.programs.length} programs.</p>}</section>}
+ {tab==='resources'&&<section className={`${panel} space-y-4 p-5`}><h2 className="text-xl font-extrabold">Learning Resources ({mentor.resources_count})</h2>{mentor.resources.map(item=><Link key={item.id} to={`/learn/${item.id}`} className="block rounded-xl border border-violet-100 p-4 hover:bg-violet-50"><h3 className="flex items-center gap-3 font-bold"><BookOpen className="text-violet-700"/>{item.title}<ArrowRight className="ml-auto shrink-0" size={18}/></h3><p className="mt-2 line-clamp-3 text-sm text-slate-600">{item.description}</p></Link>)}{!mentor.resources.length&&<p className="text-sm">No public learning resources have been published by this mentor.</p>}{mentor.resources_count>mentor.resources.length&&<p className="text-xs text-slate-500">Showing the latest {mentor.resources.length} resources.</p>}</section>}
+ </div>
+ <aside className="min-w-0 space-y-5"><div className="flex gap-3"><ButtonLoader className={`${outline} flex-1`} loading={busy} loadingText="Opening…" disabled={self} onClick={message}><MessageCircle size={22}/>Message</ButtonLoader><button className={`${primary} flex-1`} disabled={!canBook||busy} onClick={()=>bookingSection.current?.scrollIntoView({behavior:'auto',block:'center'})}><CalendarDays size={21}/>Book a Session</button></div>
+ <section ref={bookingSection} className={`${panel} p-5`}><h2 className="flex items-center gap-3 border-b border-violet-100 pb-4 text-xl font-extrabold"><CalendarDays className="shrink-0 text-violet-700"/>Book a Mentorship Session</h2><fieldset className="my-2 space-y-1" disabled={busy}><legend className="sr-only">Choose session</legend>{mentor.services.map(item=><label key={item.id} className="flex cursor-pointer items-center gap-3 rounded-lg py-4 text-sm"><input type="radio" name="session" className="size-5 shrink-0 accent-violet-700" checked={service?.id===item.id} onChange={()=>{setServiceId(item.id);setSlotId(0)}}/><span className="font-semibold">{item.title}</span><span className="ml-auto shrink-0 text-xs">{money(item.price)} / {item.duration} min</span></label>)}</fieldset>{!mentor.services.length&&<p className="py-4 text-sm">No session options published yet.</p>}<button className={`${primary} w-full`} disabled={!canBook||busy} onClick={openBooking}><CalendarDays size={21}/>Book a Session</button>{(!mentor.acceptingBookings||!platform.matching_enabled)&&<p className="mt-3 text-xs text-slate-600">{!platform.matching_enabled?'New mentorship bookings are currently paused.':'This mentor is not accepting bookings right now.'}</p>}{self&&<p className="mt-3 text-xs text-slate-600">This is your public mentor profile.</p>}</section>
+ <section className={`${panel} p-5`}><h2 className="mb-5 flex items-center gap-3 text-xl font-extrabold"><CalendarDays className="text-violet-700"/>Availability</h2><p className="mb-3 text-xs text-slate-600">Upcoming published slots · {platform.timezone}</p><div className="grid grid-cols-7 gap-1">{Array.from({length:7},(_,index)=>{const day=new Date();day.setDate(day.getDate()+index);const key=new Intl.DateTimeFormat('en-CA',{timeZone:platform.timezone}).format(day);const available=mentor.acceptingBookings&&mentor.availability.some(item=>Date.parse(item.starts_at)>Date.now()&&new Intl.DateTimeFormat('en-CA',{timeZone:platform.timezone}).format(new Date(item.starts_at))===key);return <div key={index} className="rounded-xl border border-violet-100 bg-violet-50/40 py-2 text-center text-xs"><span>{new Intl.DateTimeFormat(platform.language,{weekday:'short',timeZone:platform.timezone}).format(day)}</span><span className="mt-2 block">{available?<Check className="mx-auto text-green-600" size={19}/>:<span className="text-slate-400">—</span>}</span></div>})}</div>{nextSlot&&mentor.acceptingBookings?<p className="mt-5 flex items-start gap-2 text-xs"><span className="mt-1 size-2 shrink-0 rounded-full bg-green-500"/>Next published slot: {date(nextSlot.starts_at)}</p>:<p className="mt-5 text-sm text-slate-600">No upcoming slots are currently published.</p>}<p className="mt-3 flex items-start gap-2 text-xs text-slate-600"><Clock3 size={16} className="shrink-0"/>Available times depend on the selected session length.</p></section>
+ <section className="rounded-2xl border border-violet-100 bg-violet-50 p-5 shadow-sm"><h2 className="mb-5 flex items-center gap-3 text-lg font-extrabold"><Info className="text-violet-700"/>How it works</h2><div className="flex items-start gap-2 text-center text-xs">{[{Icon:CalendarDays,text:'Choose a session'},{Icon:CreditCard,text:'Request your booking'},{Icon:Video,text:'Confirm & meet'}].map(({Icon,text},index)=><div key={text} className="flex flex-1 items-center gap-2"><div className="flex-1"><span className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-white"><Icon className="text-violet-700"/></span>{text}</div>{index<2&&<ArrowRight size={16} className="shrink-0 text-violet-700"/>}</div>)}</div></section>
+ {error&&!bookingOpen&&<p role="alert" className="text-sm text-red-700">{error}</p>}{saved.isError&&user&&<p className="text-xs text-red-700">Saved profiles could not be loaded. <button className="underline" onClick={()=>saved.refetch()}>Retry</button></p>}
+ </aside></div></div>
+ <Dialog open={bookingOpen} onOpenChange={open=>{if(!busy)setBookingOpen(open)}}><DialogContent className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>{booked?'Booking requested':'Book a Mentorship Session'}</DialogTitle><DialogDescription>{booked?'Your booking is saved. View its status in My Bookings.':`${service?.title||'Session'} with ${mentor.name}. Times shown in ${platform.timezone}.`}</DialogDescription></DialogHeader>{booked?<div className="space-y-4"><Check className="text-green-600"/><p className="text-sm">The mentor has been notified. Your request is awaiting confirmation.</p><Link to="/bookings" className={primary}>View My Bookings<ArrowRight size={16}/></Link></div>:<form className="space-y-4" onSubmit={event=>{event.preventDefault();if(!service||!slot)return;run(async()=>{const booking=await bookMentorSession(service,slot);if(service.price>0){const order=await createOrder('booking',booking.id,crypto.randomUUID());navigate(`/checkout/${order.id}`);return}setBooked(true);await Promise.all([client.invalidateQueries({queryKey:['public-mentor',id]}),client.invalidateQueries({queryKey:['bookings']})])})}}><p className="text-sm font-bold">{service&&money(service.price)} / {service?.duration} min</p><label className="block text-sm font-semibold">Available Time<select className="mt-2 h-11 w-full rounded-lg border border-violet-200 bg-white px-3 text-sm" value={slotId||''} required disabled={busy||!slots.length} onChange={event=>setSlotId(Number(event.target.value))}><option value="">Select a time</option>{slots.map(item=><option value={item.id} key={item.id}>{date(item.starts_at)}</option>)}</select></label>{!slots.length&&<p className="text-sm">No published slots fit this session. Choose another session or message the mentor.</p>}{error&&<p role="alert" className="text-sm text-red-700">{error}</p>}<ButtonLoader type="submit" className={`${primary} w-full`} loading={busy} loadingText="Requesting Booking…" disabled={!slot||!canBook}>Request Booking</ButtonLoader></form>}</DialogContent></Dialog>
+ </MainLayout>;
 }

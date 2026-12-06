@@ -7,6 +7,7 @@ class IntegrationProbe
     new.call(key,credentials,environment)
   end
   def call(key,c,environment)
+    return MailtrapConnection.check(c) if key=='mailtrap'
     url,method,headers,payload=case key
     when 'pesapal'
       host=environment=='sandbox' ? 'https://cybqa.pesapal.com/pesapalv3' : 'https://pay.pesapal.com/v3'

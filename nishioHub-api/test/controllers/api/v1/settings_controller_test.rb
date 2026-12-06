@@ -6,6 +6,40 @@ class Api::V1::SettingsControllerTest < ActionDispatch::IntegrationTest
       phone_number: "+256#{SecureRandom.random_number(1_000_000_000).to_s.rjust(9, '0')}")
   end
 
+  test "super admin can upload replace and remove a personal photo without changing protected details" do
+    user=create_user(role:create_role('super_admin'),email:'self-photo-admin@example.test')
+    headers=auth_headers(user)
+    2.times do
+      post '/api/v1/me/settings/avatar',headers:headers,params:{avatar:Rack::Test::UploadedFile.new(Rails.root.join('test/fixtures/files/valid_avatar.png'),'image/png')}
+      assert_response :ok
+      assert user.reload.avatar.attached?
+      assert_includes response.parsed_body.dig('user','avatar'),'/rails/active_storage/blobs/proxy/'
+      assert user.super_admin?
+    end
+    delete '/api/v1/me/settings/avatar',headers:headers
+    assert_response :ok
+    assert_not user.reload.avatar.attached?
+    assert_nil response.parsed_body.dig('user','avatar')
+    assert user.super_admin?
+  end
+
+  test "birth date is private in settings and self service changes require review" do
+    user=create_mentor(email:'birth-date-settings@example.test')
+    user.additional_roles << create_role('super_admin')
+    birth=user.profile.birth_date
+    get '/api/v1/me/settings',headers:auth_headers(user)
+    assert_response :ok
+    assert_equal birth.iso8601,response.parsed_body.dig('profile','birth_date')
+    get '/api/v1/users/me',headers:auth_headers(user)
+    assert_response :ok
+    assert_not response.parsed_body.key?('birth_date')
+    assert_not response.parsed_body.key?('date_of_birth')
+    patch '/api/v1/me/settings/profile',headers:auth_headers(user),params:{profile:{full_name:'Should not save',birth_date:'1980-01-01'}},as: :json
+    assert_response :unprocessable_entity
+    assert_equal birth,user.reload.profile.birth_date
+    assert_not_equal 'Should not save',user.full_name
+  end
+
   test "all settings endpoints require authentication" do
     get "/api/v1/me/settings"
     assert_response :unauthorized

@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+const code=ts.transpileModule(readFileSync(new URL('../src/lib/pricing-display.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ES2022}}).outputText;
+const {annualSavings,selectPlanPrice,featureLabel,pricingMoney,pricingReturn}=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const month={id:1,months:1,currency:'UGX',amount:10000,eligibility:'all'},year={id:2,months:12,currency:'UGX',amount:100000,eligibility:'all'};
+assert.equal(annualSavings(month,year),17);
+assert.equal(annualSavings({...month,amount:0},year),null);
+assert.equal(annualSavings(month,{...year,currency:'USD'}),null);
+assert.equal(annualSavings(month,{...year,amount:150000}),null);
+assert.equal(annualSavings(month,undefined),null);
+const plan={prices:[month,year,{...month,id:3,eligibility:'primary',amount:5000}],presentation:{feature_labels:{premium_resources:'Premium learning resources'}}};
+assert.equal(selectPlanPrice(plan,1,'UGX').id,1);assert.equal(selectPlanPrice(plan,12,'UGX').id,2);assert.equal(selectPlanPrice(plan,1,'USD'),undefined);
+assert.equal(featureLabel(plan,'premium_resources'),'Premium learning resources');assert.equal(featureLabel(plan,'priority_support'),'Priority support');
+assert(pricingMoney(10000,'UGX').includes('UGX'));assert(pricingMoney(10000,'UGX').includes('10,000'));assert(pricingMoney(1099,'USD').includes('10.99'));
+console.log('PASS: annual savings, currency isolation, zero/missing prices, benefit labels and minor-unit price display');
+
+assert.equal(pricingReturn('/pricing?audience=institutions&billing=annual&currency=USD'),'/pricing?audience=institutions&billing=annual&currency=USD');
+assert.equal(pricingReturn('/pricing?audience=unknown&currency=bad&redirect=https://example.test'),'/pricing');
+assert.equal(pricingReturn('//example.test/pricing'),null);
+assert.equal(pricingReturn('https://example.test/pricing'),null);
+assert.equal(pricingReturn('/pricing/elsewhere'),null);
+assert.equal(pricingReturn('/pricing#external'),null);
+console.log('PASS: pricing choices survive sign-in with an allowlisted internal return URL');

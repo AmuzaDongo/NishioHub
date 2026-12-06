@@ -22,9 +22,13 @@ failed() {
   compose ps >&2 || true
   if $activated && [[ -n $previous && -f "$base/releases/$previous/docker-compose.yml" ]]; then
     echo "Restoring application release $previous; database migrations are not reversed." >&2
+    # Stop the failed release worker before loading an older Compose file.
+    compose stop worker || true
     release="$base/releases/$previous"
     export RELEASE_SHA="$previous"
-    compose up -d --no-build --wait --wait-timeout 180 api ui && compose up -d --no-build --no-deps --force-recreate --wait --wait-timeout 60 nginx || echo 'Automatic application rollback failed; inspect the server.' >&2
+    rollback_services=(api ui)
+    if compose config --services | grep -qx worker; then rollback_services+=(worker); fi
+    compose up -d --no-build --wait --wait-timeout 180 "${rollback_services[@]}" && compose up -d --no-build --no-deps --force-recreate --wait --wait-timeout 60 nginx || echo 'Automatic application rollback failed; inspect the server.' >&2
   fi
   exit "$status"
 }
@@ -66,7 +70,7 @@ for mapping in api_storage:storage api_uploads:public/uploads profile_uploads:pu
 done
 compose run --rm --no-deps api bin/rails db:migrate
 activated=true
-compose up -d --no-build --wait --wait-timeout 240 api ui
+compose up -d --no-build --wait --wait-timeout 240 api ui worker
 if [[ ! -s "$CERTBOT_DIR/conf/live/nishiohub.com/fullchain.pem" ]]; then
   compose -f "$release/ops/compose.bootstrap.yml" up -d --no-deps --force-recreate --wait --wait-timeout 60 nginx
   compose run --rm --no-deps certbot -c 'exec certbot certonly --webroot -w /var/www/certbot --non-interactive --agree-tos --email "$LETSENCRYPT_EMAIL" --cert-name nishiohub.com -d nishiohub.com -d www.nishiohub.com -d api.nishiohub.com'

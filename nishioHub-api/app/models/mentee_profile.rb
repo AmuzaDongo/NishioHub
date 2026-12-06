@@ -1,4 +1,11 @@
 class MenteeProfile < ApplicationRecord
+  after_save do
+    if saved_change_to_assigned_mentor_id? && assigned_mentor_id
+      [user,assigned_mentor].compact.uniq.each do |recipient|
+        EmailDelivery.record!(event:'assignment',recipient:recipient.email,user:recipient,source:self,key:"assignment-#{id}-#{updated_at.to_f}-#{recipient.id}")
+      end
+    end
+  end
   belongs_to :assigned_mentor, class_name: "User", optional: true
   belongs_to :primary_program, class_name: "PlatformProgram", optional: true
   validates :management_status, inclusion: { in: %w[active inactive graduated suspended] }

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_19_030000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -264,6 +264,65 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_030000) do
     t.index ["platform_program_id"], name: "index_conversations_on_platform_program_id"
   end
 
+  create_table "email_deliveries", force: :cascade do |t|
+    t.bigint "user_id"
+    t.string "recipient_email", null: false
+    t.string "sender_email", null: false
+    t.string "sender_name", null: false
+    t.string "subject", null: false
+    t.string "category", null: false
+    t.string "event", null: false
+    t.string "source_type"
+    t.bigint "source_id"
+    t.string "idempotency_key", null: false
+    t.string "status", default: "pending", null: false
+    t.integer "attempts", default: 0, null: false
+    t.string "provider", default: "mailtrap", null: false
+    t.string "provider_message_id"
+    t.string "error_message"
+    t.datetime "queued_at"
+    t.datetime "sent_at"
+    t.datetime "delivered_at"
+    t.datetime "failed_at"
+    t.datetime "last_event_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_email_deliveries_on_created_at"
+    t.index ["idempotency_key"], name: "index_email_deliveries_on_idempotency_key", unique: true
+    t.index ["provider_message_id"], name: "index_email_deliveries_on_provider_message_id"
+    t.index ["recipient_email", "status"], name: "index_email_deliveries_on_recipient_email_and_status"
+    t.index ["status", "created_at"], name: "index_email_deliveries_on_status_and_created_at"
+    t.index ["user_id"], name: "index_email_deliveries_on_user_id"
+  end
+
+  create_table "email_preferences", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.jsonb "topics", default: {}, null: false
+    t.datetime "consented_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_email_preferences_on_user_id", unique: true
+  end
+
+  create_table "email_request_limits", force: :cascade do |t|
+    t.string "digest", null: false
+    t.datetime "created_at", null: false
+    t.index ["digest", "created_at"], name: "index_email_request_limits_on_digest_and_created_at"
+  end
+
+  create_table "email_webhook_events", force: :cascade do |t|
+    t.string "event_id", null: false
+    t.datetime "created_at", null: false
+    t.bigint "email_delivery_id"
+    t.string "event_type"
+    t.string "provider_message_id"
+    t.datetime "occurred_at"
+    t.datetime "processed_at"
+    t.index ["email_delivery_id"], name: "index_email_webhook_events_on_email_delivery_id"
+    t.index ["event_id"], name: "index_email_webhook_events_on_event_id", unique: true
+    t.index ["processed_at", "created_at"], name: "index_email_webhook_events_on_processed_at_and_created_at"
+  end
+
   create_table "event_agenda_items", force: :cascade do |t|
     t.bigint "event_id", null: false
     t.string "title", null: false
@@ -439,6 +498,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_030000) do
     t.check_constraint "num_nonnulls(mentee_goal_id, mentor_goal_id, program_goal_id) = 1", name: "goal_updates_one_goal"
   end
 
+  create_table "inquiry_entries", force: :cascade do |t|
+    t.bigint "public_inquiry_id", null: false
+    t.bigint "author_id"
+    t.string "kind", null: false
+    t.text "body", null: false
+    t.string "client_nonce", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_inquiry_entries_on_author_id"
+    t.index ["public_inquiry_id", "client_nonce"], name: "index_inquiry_entries_on_public_inquiry_id_and_client_nonce", unique: true
+    t.index ["public_inquiry_id"], name: "index_inquiry_entries_on_public_inquiry_id"
+  end
+
   create_table "integration_logs", force: :cascade do |t|
     t.string "provider_key", null: false
     t.string "action", null: false
@@ -564,6 +636,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_030000) do
     t.index ["user_id"], name: "index_mentor_applications_on_user_id", unique: true
   end
 
+  create_table "mentor_bookmarks", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "mentor_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["mentor_id"], name: "index_mentor_bookmarks_on_mentor_id"
+    t.index ["user_id", "mentor_id"], name: "index_mentor_bookmarks_on_user_id_and_mentor_id", unique: true
+    t.index ["user_id"], name: "index_mentor_bookmarks_on_user_id"
+  end
+
   create_table "mentor_goals", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "title", limit: 200, null: false
@@ -602,6 +684,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_030000) do
     t.string "currency", limit: 3, default: "USD", null: false
     t.string "timezone", limit: 64, default: "UTC", null: false
     t.boolean "is_published", default: true, null: false
+    t.string "industry", limit: 100
+    t.jsonb "mentorship_formats", default: ["online"], null: false
     t.index ["user_id"], name: "index_mentor_profiles_on_user_id", unique: true
   end
 
@@ -742,7 +826,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_030000) do
     t.index ["platform_resource_id"], name: "index_platform_resource_accesses_on_platform_resource_id"
     t.index ["user_id", "created_at"], name: "index_platform_resource_accesses_on_user_id_and_created_at"
     t.index ["user_id"], name: "index_platform_resource_accesses_on_user_id"
-    t.check_constraint "kind::text = ANY (ARRAY['download'::character varying, 'link'::character varying, 'view'::character varying]::text[])", name: "resource_access_kind"
+    t.check_constraint "kind::text = ANY (ARRAY['download'::character varying::text, 'link'::character varying::text, 'view'::character varying::text])", name: "resource_access_kind"
   end
 
   create_table "platform_resources", force: :cascade do |t|
@@ -859,12 +943,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_030000) do
     t.integer "lock_version", default: 0, null: false
     t.jsonb "partnership_details", default: {}, null: false
     t.jsonb "program_details", default: {}, null: false
+    t.string "phone_number", limit: 32, default: "", null: false
+    t.string "workflow_status", default: "open", null: false
+    t.string "priority", default: "medium", null: false
+    t.bigint "assignee_id"
+    t.datetime "resolved_at"
+    t.boolean "safeguarding_flag", default: false, null: false
+    t.boolean "safeguarding_reviewed", default: false, null: false
+    t.index ["assignee_id"], name: "index_public_inquiries_on_assignee_id"
     t.index ["event_id"], name: "index_public_inquiries_on_event_id", unique: true
     t.index ["ip_digest", "created_at"], name: "index_public_inquiries_on_ip_digest_and_created_at"
     t.index ["reference"], name: "index_public_inquiries_on_reference", unique: true
     t.index ["requester_id"], name: "index_public_inquiries_on_requester_id"
     t.index ["reviewer_id"], name: "index_public_inquiries_on_reviewer_id"
     t.index ["submission_key"], name: "index_public_inquiries_on_submission_key", unique: true
+    t.index ["workflow_status", "priority", "created_at"], name: "index_inquiries_contact_workflow"
     t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'approved'::character varying::text, 'rejected'::character varying::text, 'changes_requested'::character varying::text])", name: "public_inquiries_status"
   end
 
@@ -945,7 +1038,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_030000) do
     t.index ["platform_resource_id"], name: "index_resource_comments_on_platform_resource_id"
     t.index ["user_id", "platform_resource_id", "submission_key"], name: "index_resource_comment_submissions", unique: true
     t.index ["user_id"], name: "index_resource_comments_on_user_id"
-    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying]::text[])", name: "resource_comment_status"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'approved'::character varying::text, 'rejected'::character varying::text])", name: "resource_comment_status"
   end
 
   create_table "resource_contents", force: :cascade do |t|
@@ -1119,6 +1212,156 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_030000) do
     t.index ["name"], name: "index_skills_on_name", unique: true
   end
 
+  create_table "solid_queue_batch_executions", force: :cascade do |t|
+    t.bigint "job_id", null: false
+    t.bigint "batch_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["batch_id"], name: "index_solid_queue_batch_executions_on_batch_id"
+    t.index ["job_id"], name: "index_solid_queue_batch_executions_on_job_id", unique: true
+  end
+
+  create_table "solid_queue_batches", force: :cascade do |t|
+    t.string "active_job_batch_id"
+    t.string "description"
+    t.text "on_finish"
+    t.text "on_success"
+    t.text "on_failure"
+    t.text "metadata"
+    t.integer "total_jobs", default: 0, null: false
+    t.integer "completed_jobs", default: 0, null: false
+    t.integer "failed_jobs", default: 0, null: false
+    t.datetime "enqueued_at"
+    t.datetime "finished_at"
+    t.datetime "failed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["active_job_batch_id"], name: "index_solid_queue_batches_on_active_job_batch_id", unique: true
+    t.index ["finished_at"], name: "index_solid_queue_batches_on_finished_at"
+  end
+
+  create_table "solid_queue_blocked_executions", force: :cascade do |t|
+    t.bigint "job_id", null: false
+    t.string "queue_name", null: false
+    t.integer "priority", default: 0, null: false
+    t.string "concurrency_key", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["concurrency_key", "priority", "job_id"], name: "index_solid_queue_blocked_executions_for_release"
+    t.index ["expires_at", "concurrency_key"], name: "index_solid_queue_blocked_executions_for_maintenance"
+    t.index ["job_id"], name: "index_solid_queue_blocked_executions_on_job_id", unique: true
+  end
+
+  create_table "solid_queue_claimed_executions", force: :cascade do |t|
+    t.bigint "job_id", null: false
+    t.bigint "process_id"
+    t.datetime "created_at", null: false
+    t.index ["job_id"], name: "index_solid_queue_claimed_executions_on_job_id", unique: true
+    t.index ["process_id", "job_id"], name: "index_solid_queue_claimed_executions_on_process_id_and_job_id"
+  end
+
+  create_table "solid_queue_failed_executions", force: :cascade do |t|
+    t.bigint "job_id", null: false
+    t.text "error"
+    t.datetime "created_at", null: false
+    t.index ["job_id"], name: "index_solid_queue_failed_executions_on_job_id", unique: true
+  end
+
+  create_table "solid_queue_jobs", force: :cascade do |t|
+    t.string "queue_name", null: false
+    t.string "class_name", null: false
+    t.text "arguments"
+    t.integer "priority", default: 0, null: false
+    t.string "active_job_id"
+    t.datetime "scheduled_at"
+    t.datetime "finished_at"
+    t.string "concurrency_key"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "batch_id"
+    t.index ["active_job_id"], name: "index_solid_queue_jobs_on_active_job_id"
+    t.index ["batch_id"], name: "index_solid_queue_jobs_on_batch_id"
+    t.index ["class_name"], name: "index_solid_queue_jobs_on_class_name"
+    t.index ["finished_at"], name: "index_solid_queue_jobs_on_finished_at"
+    t.index ["queue_name", "finished_at"], name: "index_solid_queue_jobs_for_filtering"
+    t.index ["scheduled_at", "finished_at"], name: "index_solid_queue_jobs_for_alerting"
+  end
+
+  create_table "solid_queue_pauses", force: :cascade do |t|
+    t.string "queue_name", null: false
+    t.datetime "created_at", null: false
+    t.index ["queue_name"], name: "index_solid_queue_pauses_on_queue_name", unique: true
+  end
+
+  create_table "solid_queue_processes", force: :cascade do |t|
+    t.string "kind", null: false
+    t.datetime "last_heartbeat_at", null: false
+    t.bigint "supervisor_id"
+    t.integer "pid", null: false
+    t.string "hostname"
+    t.text "metadata"
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.index ["last_heartbeat_at"], name: "index_solid_queue_processes_on_last_heartbeat_at"
+    t.index ["name", "supervisor_id"], name: "index_solid_queue_processes_on_name_and_supervisor_id", unique: true
+    t.index ["supervisor_id"], name: "index_solid_queue_processes_on_supervisor_id"
+  end
+
+  create_table "solid_queue_ready_executions", force: :cascade do |t|
+    t.bigint "job_id", null: false
+    t.string "queue_name", null: false
+    t.integer "priority", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.index ["job_id"], name: "index_solid_queue_ready_executions_on_job_id", unique: true
+    t.index ["priority", "job_id"], name: "index_solid_queue_poll_all"
+    t.index ["queue_name", "priority", "job_id"], name: "index_solid_queue_poll_by_queue"
+  end
+
+  create_table "solid_queue_recurring_executions", force: :cascade do |t|
+    t.bigint "job_id", null: false
+    t.string "task_key", null: false
+    t.datetime "run_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["job_id"], name: "index_solid_queue_recurring_executions_on_job_id", unique: true
+    t.index ["task_key", "run_at"], name: "index_solid_queue_recurring_executions_on_task_key_and_run_at", unique: true
+  end
+
+  create_table "solid_queue_recurring_tasks", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "schedule", null: false
+    t.string "command", limit: 2048
+    t.string "class_name"
+    t.text "arguments"
+    t.string "queue_name"
+    t.integer "priority", default: 0
+    t.boolean "static", default: true, null: false
+    t.text "description"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_solid_queue_recurring_tasks_on_key", unique: true
+    t.index ["static"], name: "index_solid_queue_recurring_tasks_on_static"
+  end
+
+  create_table "solid_queue_scheduled_executions", force: :cascade do |t|
+    t.bigint "job_id", null: false
+    t.string "queue_name", null: false
+    t.integer "priority", default: 0, null: false
+    t.datetime "scheduled_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["job_id"], name: "index_solid_queue_scheduled_executions_on_job_id", unique: true
+    t.index ["scheduled_at", "priority", "job_id"], name: "index_solid_queue_dispatch_all"
+  end
+
+  create_table "solid_queue_semaphores", force: :cascade do |t|
+    t.string "key", null: false
+    t.integer "value", default: 1, null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["expires_at"], name: "index_solid_queue_semaphores_on_expires_at"
+    t.index ["key", "value"], name: "index_solid_queue_semaphores_on_key_and_value"
+    t.index ["key"], name: "index_solid_queue_semaphores_on_key", unique: true
+  end
+
   create_table "system_setting_audits", force: :cascade do |t|
     t.bigint "actor_id"
     t.string "actor_name", null: false
@@ -1208,6 +1451,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_030000) do
   add_foreign_key "conversation_memberships", "users"
   add_foreign_key "conversations", "platform_programs"
   add_foreign_key "conversations", "users", column: "creator_id"
+  add_foreign_key "email_deliveries", "users", on_delete: :nullify
+  add_foreign_key "email_preferences", "users"
+  add_foreign_key "email_webhook_events", "email_deliveries", on_delete: :nullify
   add_foreign_key "event_agenda_items", "events"
   add_foreign_key "event_feedbacks", "events"
   add_foreign_key "event_feedbacks", "users"
@@ -1232,6 +1478,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_030000) do
   add_foreign_key "goal_updates", "mentor_goals"
   add_foreign_key "goal_updates", "program_goals"
   add_foreign_key "goal_updates", "users", column: "author_id", on_delete: :nullify
+  add_foreign_key "inquiry_entries", "public_inquiries"
+  add_foreign_key "inquiry_entries", "users", column: "author_id", on_delete: :nullify
   add_foreign_key "integration_logs", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "learning_certificates", "learning_enrollments"
   add_foreign_key "learning_enrollments", "users"
@@ -1243,6 +1491,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_030000) do
   add_foreign_key "mentee_profiles", "users", column: "assigned_mentor_id", on_delete: :nullify
   add_foreign_key "mentor_applications", "users"
   add_foreign_key "mentor_applications", "users", column: "reviewed_by_id"
+  add_foreign_key "mentor_bookmarks", "users"
+  add_foreign_key "mentor_bookmarks", "users", column: "mentor_id"
   add_foreign_key "mentor_goals", "platform_programs", on_delete: :nullify
   add_foreign_key "mentor_goals", "users"
   add_foreign_key "mentor_profiles", "users"
@@ -1269,6 +1519,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_030000) do
   add_foreign_key "program_mentor_assignments", "platform_programs", on_delete: :cascade
   add_foreign_key "program_mentor_assignments", "users", on_delete: :cascade
   add_foreign_key "public_inquiries", "events", on_delete: :nullify
+  add_foreign_key "public_inquiries", "users", column: "assignee_id", on_delete: :nullify
   add_foreign_key "public_inquiries", "users", column: "requester_id", on_delete: :nullify
   add_foreign_key "public_inquiries", "users", column: "reviewer_id", on_delete: :nullify
   add_foreign_key "refresh_tokens", "users", on_delete: :cascade
@@ -1302,6 +1553,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_030000) do
   add_foreign_key "session_feedbacks", "users", on_delete: :cascade
   add_foreign_key "session_notes", "bookings", on_delete: :cascade
   add_foreign_key "session_notes", "users", column: "author_id", on_delete: :nullify
+  add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
+  add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "solid_queue_failed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "solid_queue_ready_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "system_setting_audits", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "system_setting_snapshots", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "system_settings", "users", column: "updated_by_id", on_delete: :nullify

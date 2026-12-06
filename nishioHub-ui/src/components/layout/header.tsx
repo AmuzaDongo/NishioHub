@@ -106,6 +106,7 @@ export function Header({
       to: "/services",
       links: [
         ["Browse Mentors", "/services"],
+        ["Membership & Pricing", "/pricing"],
         ["Become a Mentor", mentorJoin],
         ["Explore Expertise", "/categories"],
       ],
@@ -123,6 +124,7 @@ export function Header({
       to: "/learn",
       links: [
         ["Learning Resources", "/learn"],
+        ["Payments & Billing", "/billing"],
         ["My Learning", hasRole(user, "mentee") ? "/learning-area" : start],
         ["My Goals", hasRole(user, "mentee") ? "/my-goals" : start],
       ],
