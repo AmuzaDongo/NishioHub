@@ -303,3 +303,6 @@ Review.find_or_create_by!(booking: completed_two) do |review|
 end
 
 puts "Seeded #{Booking.count} bookings and #{Review.count} reviews."
+
+# Supply missing program categories without replacing staff-managed records.
+ProgramCatalog.seed_missing!

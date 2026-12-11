@@ -1,0 +1,8 @@
+import { useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { ProfileEditorField, editorInput } from './profile-editor-layout';
+export function AccountPasswordFields({ prefix, password, confirmation, onPassword, onConfirmation, minimum }: { prefix: string; password: string; confirmation: string; onPassword: (value: string) => void; onConfirmation: (value: string) => void; minimum: number }) {
+  const [visible, setVisible] = useState(false);
+  return <><ProfileEditorField id={`${prefix}-password`} label="Initial password" required hint={`At least ${minimum} characters. Use a unique password for this account.`}><div className="relative"><Input id={`${prefix}-password`} className={`${editorInput} pr-11`} type={visible ? 'text' : 'password'} required minLength={minimum} maxLength={72} autoComplete="new-password" aria-describedby={`${prefix}-password-hint`} value={password} onChange={event => onPassword(event.target.value)}/><button type="button" aria-label={visible ? 'Hide password' : 'Show password'} aria-pressed={visible} className="absolute right-3 top-3 text-slate-500" onClick={() => setVisible(value => !value)}>{visible ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div></ProfileEditorField><ProfileEditorField id={`${prefix}-password-confirmation`} label="Confirm password" required><Input id={`${prefix}-password-confirmation`} className={editorInput} type={visible ? 'text' : 'password'} required minLength={minimum} maxLength={72} autoComplete="new-password" value={confirmation} onChange={event => onConfirmation(event.target.value)}/></ProfileEditorField></>;
+}

@@ -84,4 +84,60 @@ class Api::V1::PublicProgramsControllerTest < ActionDispatch::IntegrationTest
     get '/api/v1/admin/inquiries',headers:auth_headers(@admin)
     assert_equal @program.id,response.parsed_body['items'].first.dig('program_details','id')
   end
+  test 'program catalog shares labels and active database categories with public and admin choices' do
+    category = Category.create!(name: 'Practical Learning', position: 1)
+    inactive = Category.create!(name: 'Retired Category', is_active: false)
+    get '/api/v1/platform/programs/catalog'
+    assert_response :ok
+    catalog = response.parsed_body
+    assert_equal PlatformProgram::AUDIENCE_STAGES, catalog['stages'].map { |stage| stage['key'] }
+    assert_equal 'Primary School', catalog['stages'].first['name']
+    assert_includes catalog['categories'].map { |item| item['id'] }, category.id
+    assert_not_includes catalog['categories'].map { |item| item['id'] }, inactive.id
+    get '/api/v1/admin/programs/options', headers: auth_headers(@admin), params: { kind: 'categories', active_only: true }
+    assert_response :ok
+    assert_equal catalog['stages'], response.parsed_body['stages']
+    assert_equal catalog['themes'], response.parsed_body['themes']
+    assert_includes response.parsed_body['categories'].map { |item| item['id'] }, category.id
+  end
+
+  test 'category and stage filters intersect and details carry the same stage labels' do
+    category = Category.create!(name: 'Learning Skills')
+    @program.update!(category: category)
+    get '/api/v1/platform/programs', params: { category_id: category.id, stage: 'primary' }
+    assert_response :ok
+    assert_equal [@program.id], response.parsed_body['items'].map { |item| item['id'] }
+    assert_equal category.id, response.parsed_body['items'].first['category_id']
+    assert_equal 'Primary School', response.parsed_body['items'].first.dig('stage_labels', 'primary')
+    get '/api/v1/platform/programs', params: { category_id: category.id, stage: 'professionals' }
+    assert_empty response.parsed_body['items']
+    get '/api/v1/platform/programs', params: { category_id: 'bad' }
+    assert_response :unprocessable_entity
+    get '/api/v1/admin/programs', params: { stage: 'primary' }, headers: auth_headers(@admin)
+    assert_response :ok
+    assert_equal [@program.id, @draft.id].sort, response.parsed_body['programs'].map { |item| item['id'] }.sort
+    get '/api/v1/admin/programs', params: { stage: 'unknown' }, headers: auth_headers(@admin)
+    assert_response :unprocessable_entity
+    get "/api/v1/platform/programs/#{@program.id}"
+    assert_equal 'Primary School', response.parsed_body.dig('stage_labels', 'primary')
+  end
+
+  test 'missing defaults are seeded once without reactivating or replacing existing categories' do
+    category = Category.create!(name: 'Career Development', is_active: false, description: 'Staff description')
+    ProgramCatalog.seed_missing!
+    assert_no_difference('Category.count') { ProgramCatalog.seed_missing! }
+    assert_equal ProgramCatalog::DEFAULT_CATEGORIES.size, Category.where(name: ProgramCatalog::DEFAULT_CATEGORIES).count
+    assert_not category.reload.is_active?
+    assert_equal 'Staff description', category.description
+  end
+
+  test 'category used by a program cannot be deleted or lose its assignment' do
+    category = Category.create!(name: 'Assigned Category')
+    @program.update!(category: category)
+    delete "/api/v1/categories/#{category.id}", headers: auth_headers(@admin)
+    assert_response :unprocessable_entity
+    assert_equal category.id, @program.reload.category_id
+    assert Category.exists?(category.id)
+  end
+
 end

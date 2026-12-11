@@ -13,6 +13,7 @@ class Api::V1::SettingsControllerTest < ActionDispatch::IntegrationTest
       post '/api/v1/me/settings/avatar',headers:headers,params:{avatar:Rack::Test::UploadedFile.new(Rails.root.join('test/fixtures/files/valid_avatar.png'),'image/png')}
       assert_response :ok
       assert user.reload.avatar.attached?
+      assert_equal File.binread(Rails.root.join('test/fixtures/files/valid_avatar.png')), user.avatar.download
       assert_includes response.parsed_body.dig('user','avatar'),'/rails/active_storage/blobs/proxy/'
       assert user.super_admin?
     end
@@ -21,6 +22,50 @@ class Api::V1::SettingsControllerTest < ActionDispatch::IntegrationTest
     assert_not user.reload.avatar.attached?
     assert_nil response.parsed_body.dig('user','avatar')
     assert user.super_admin?
+  end
+
+  test "super admin self photo upload works while privileged self edits remain protected" do
+    user = create_user(role: create_role('super_admin'), email: 'self-photo-capability@example.test')
+    headers = auth_headers(user)
+    auth_version = user.auth_version
+    role_id = user.role_id
+    get "/api/v1/admin/users/#{user.id}", headers: headers
+    assert_response :ok
+    assert_equal false, response.parsed_body.dig('user', 'capabilities', 'update')
+    post '/api/v1/me/settings/avatar', headers: headers, params: { avatar: Rack::Test::UploadedFile.new(Rails.root.join('test/fixtures/files/valid_avatar.png'), 'image/png'), role_id: create_role('mentee').id, is_active: false }
+    assert_response :ok
+    assert_equal role_id, user.reload.role_id
+    assert user.is_active?
+    assert_equal auth_version, user.auth_version
+    assert_equal File.binread(Rails.root.join('test/fixtures/files/valid_avatar.png')), user.avatar.download
+    patch "/api/v1/admin/users/#{user.id}", headers: headers, params: { user: { role_ids: [role_id], is_active: false, lock_version: user.lock_version } }, as: :json
+    assert_response :forbidden
+    assert user.reload.is_active?
+    assert user.super_admin?
+  end
+
+  test "personal photo uploads work for legacy accounts with missing contact details" do
+    user = create_user(role: create_role('super_admin'), email: 'legacy-photo@example.test')
+    user.update_columns(phone_number: nil)
+    headers = auth_headers(user)
+    role_id = user.role_id
+    auth_version = user.auth_version
+    2.times do
+      post '/api/v1/me/settings/avatar', headers: headers, params: { avatar: Rack::Test::UploadedFile.new(Rails.root.join('test/fixtures/files/valid_avatar.png'), 'image/png') }
+      assert_response :ok
+      assert_nil user.reload.phone_number
+      assert_equal role_id, user.role_id
+      assert_equal auth_version, user.auth_version
+      assert_equal File.binread(Rails.root.join('test/fixtures/files/valid_avatar.png')), user.avatar.download
+      get URI.parse(response.parsed_body.dig('user', 'avatar')).request_uri
+      assert_response :ok
+      assert_equal 'image/png', response.media_type
+    end
+    blob = user.avatar.blob.id
+    post '/api/v1/me/settings/avatar', headers: headers, params: { avatar: Rack::Test::UploadedFile.new(Rails.root.join('test/fixtures/files/notes.txt'), 'image/png') }
+    assert_response :unprocessable_entity
+    assert_equal blob, user.reload.avatar.blob.id
+    assert_equal File.binread(Rails.root.join('test/fixtures/files/valid_avatar.png')), user.avatar.download
   end
 
   test "birth date is private in settings and self service changes require review" do

@@ -288,4 +288,80 @@ class Api::V1::CategoriesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :forbidden
   end
+  test 'admin workspace paginates searches and sorts active and inactive categories with real usage counts' do
+    @program = PlatformProgram.create!(title: 'Digital Program', category: @category)
+    12.times { |index| Category.create!(name: "Extra #{index}", position: index + 3) }
+    get '/api/v1/admin/categories', headers: auth_headers(@admin), params: { per_page: 10, page: 1 }
+    assert_response :ok
+    body = response.parsed_body
+    assert_equal 14, body.dig('meta', 'total')
+    assert_equal 10, body['items'].size
+    assert_equal 2, body.dig('meta', 'total_pages')
+    assert_equal 1, body['items'].first['program_count']
+    assert_equal 1, body['items'].first['service_count']
+    assert_equal 1, body.dig('stats', 'assigned')
+    assert_equal 1, body.dig('stats', 'inactive')
+    get '/api/v1/admin/categories', headers: auth_headers(@admin), params: { status: 'inactive' }
+    assert_equal [@inactive.id], response.parsed_body['items'].map { |item| item['id'] }
+    get '/api/v1/admin/categories', headers: auth_headers(@admin), params: { q: 'software-development', sort: 'name', direction: 'desc' }
+    assert_equal [@category.id], response.parsed_body['items'].map { |item| item['id'] }
+    get '/api/v1/admin/categories', headers: auth_headers(@admin), params: { q: '%' }
+    assert_empty response.parsed_body['items']
+    get '/api/v1/admin/categories', headers: auth_headers(@admin), params: { page: 2 }
+    assert_equal 4, response.parsed_body['items'].size
+    [{ status: 'bad' }, { sort: 'invalid' }, { direction: 'bad' }, { page: 0 }, { per_page: 100 }].each do |params|
+      get '/api/v1/admin/categories', headers: auth_headers(@admin), params: params
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test 'admin workspace requires an admin or super admin and includes inactive data only there' do
+    get '/api/v1/admin/categories'
+    assert_response :unauthorized
+    [@mentee, @mentor].each do |user|
+      get '/api/v1/admin/categories', headers: auth_headers(user)
+      assert_response :forbidden
+    end
+    super_admin = create_user(role: create_role('super_admin'), email: 'category-super@example.test')
+    get '/api/v1/admin/categories', headers: auth_headers(super_admin)
+    assert_response :ok
+    assert_equal 'private, no-store', response.headers['Cache-Control']
+    assert_equal 2, response.parsed_body.dig('meta', 'total')
+  end
+
+  test 'category and image can be created in one request and invalid images create no record' do
+    file = Rack::Test::UploadedFile.new(Rails.root.join('test/fixtures/files/valid_avatar.png'), 'image/png')
+    assert_difference('Category.count', 1) do
+      post '/api/v1/categories', headers: auth_headers(@admin), params: { category: { name: 'One Request', topics: ['', 'Excel'], image: file, image_alt: 'Learning together' } }
+      assert_response :created
+    end
+    category = Category.find(response.parsed_body['id'])
+    assert category.image.attached?
+    assert_equal ['Excel'], category.topics
+    assert_equal 'Learning together', response.parsed_body.dig('image_metadata', 'alt')
+    invalid = Rack::Test::UploadedFile.new(Rails.root.join('test/fixtures/files/notes.txt'), 'text/plain')
+    assert_no_difference('Category.count') do
+      post '/api/v1/categories', headers: auth_headers(@admin), params: { category: { name: 'Invalid Upload', image: invalid } }
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test 'category image removal and metadata save together and failed saves retain the image' do
+    @category.image.attach(io: File.open(Rails.root.join('test/fixtures/files/valid_avatar.png')), filename: 'valid.png', content_type: 'image/png')
+    patch "/api/v1/categories/#{@category.id}", headers: auth_headers(@admin), params: { category: { name: '', remove_image: true } }, as: :json
+    assert_response :unprocessable_entity
+    assert @category.reload.image.attached?
+    patch "/api/v1/categories/#{@category.id}", headers: auth_headers(@admin), params: { category: { name: 'Renamed', remove_image: true, topics: [] } }, as: :json
+    assert_response :ok
+    assert_not @category.reload.image.attached?
+    assert_equal 'Renamed', @category.name
+    assert_empty @category.topics
+  end
+
+  test 'topics validation rejects excessively long entries and leaves the existing category unchanged' do
+    patch "/api/v1/categories/#{@category.id}", headers: auth_headers(@admin), params: { category: { topics: ['a' * 101] } }, as: :json
+    assert_response :unprocessable_entity
+    assert_empty @category.reload.topics
+  end
+
 end

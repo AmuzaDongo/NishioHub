@@ -86,8 +86,11 @@ import EditProfile from './pages/EditProfile';
 import Notifications from './pages/Notifications';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminCatalog from './pages/AdminCatalog';
+import AdminMentors from './pages/AdminMentors';
+import AdminMentorDetails from './pages/AdminMentorDetails';
 import SystemSettings from './pages/SystemSettings';
 import UsersAndRoles from './pages/UsersAndRoles';
+import AdminUserDetails from './pages/AdminUserDetails';
 import { PlatformProvider, PlatformBoundary } from './lib/platform-context';
 
 // Context Providers
@@ -199,6 +202,8 @@ const App = () => (
                       <Route path="/admin/integrations" element={<AdminIntegrations />} />
                       <Route path="/admin/reports" element={<AdminReports />} />
                       <Route path="/admin" element={<AdminDashboard />} />
+                      <Route path="/admin/mentors/:id" element={<AdminMentorDetails />} />
+                      <Route path="/admin/mentors" element={<AdminMentors />} />
                       <Route path="/admin/categories" element={<AdminCatalog />} />
                       <Route path="/admin/mentees/:id" element={<AdminMenteeDetails />} />
                       <Route path="/admin/resources/:id" element={<AdminResourceDetails />} />
@@ -217,6 +222,7 @@ const App = () => (
                       <Route path="/admin/programs" element={<AdminPrograms />} />
                       <Route path="/admin/mentees" element={<AdminMentees />} />
                       <Route path="/admin/users" element={<UsersAndRoles />} />
+                      <Route path="/admin/users/:id" element={<AdminUserDetails />} />
                       <Route path="/admin/users-roles" element={<UsersAndRoles />} />
                       <Route path="/admin/system-settings" element={<SystemSettings />} />
                       <Route path="/system-settings" element={<SystemSettings />} />

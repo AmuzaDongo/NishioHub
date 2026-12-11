@@ -1,13 +1,17 @@
 import api from './axios';
-export const programStages = { primary: 'Primary School', secondary: 'Secondary School', university: 'University & College', career: 'Early Career', professionals: 'Professionals & Leaders' };
-export const programThemes = { career_guidance: 'Career Guidance', academic_support: 'Academic Support', digital_skills: 'Digital & Tech Skills', entrepreneurship: 'Entrepreneurship', leadership: 'Leadership & Life Skills', wellbeing: 'Wellbeing & Mindset', industry_exposure: 'Industry Exposure', innovation: 'Innovation & Projects' };
+export interface ProgramCatalog {
+  stages: { key: string; name: string }[];
+  themes: { key: string; name: string }[];
+  categories: { id: number; name: string; slug: string }[];
+}
+export const getProgramCatalog = async () => (await api.get<ProgramCatalog>('/platform/programs/catalog')).data;
 export interface ProgramDiscovery { audience_stages: string[]; themes: string[]; featured: boolean }
 export interface PublicProgram extends ProgramDiscovery {
-  id: number; title: string; description: string; image: string | null; category: string | null;
+  id: number; title: string; description: string; image: string | null; category: string | null; category_id: number | null; stage_labels: Record<string, string>;
   starts_on: string | null; ends_on: string | null; mode: 'online' | 'in_person' | 'hybrid'; target_audience: string;
   objectives: string[]; registration_starts_on: string | null; registration_ends_on: string | null;
 }
-export const getPublicPrograms = async (params: { q: string; stage: string; theme: string; page: number; featured: boolean; per_page: number }) =>
+export const getPublicPrograms = async (params: { q: string; stage: string; category_id?: string; theme: string; page: number; featured: boolean; per_page: number }) =>
   (await api.get<{ items: PublicProgram[]; meta: { page: number; total: number; total_pages: number } }>('/platform/programs', { params })).data;
 export interface ProgramPublicDetails {
   benefits: string[]; curriculum: {title:string;description:string;image_url?:string}[];

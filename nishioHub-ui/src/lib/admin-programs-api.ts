@@ -9,7 +9,7 @@ export interface AdminProgram extends ProgramDiscovery {
   mentors: ProgramPerson[]; enrolled: number; progress: number; rating: number | null; status: ProgramStatus;
   display_status: ProgramStatus | 'ongoing'; starts_on: string | null; ends_on: string | null; lock_version: number;
 }
-export interface ProgramFilters { q: string; tab: string; status: string; category_id: string; mentor_id: string; sort: string; direction: string; page: number; per_page: number; months: string; rated_only?: string }
+export interface ProgramFilters { stage?: string; q: string; tab: string; status: string; category_id: string; mentor_id: string; sort: string; direction: string; page: number; per_page: number; months: string; rated_only?: string }
 export interface ProgramWorkspace {
   programs: AdminProgram[]; meta: PageMeta; capabilities: { manage: boolean; view_users: boolean };
   stats: { total: number; enrollments: number; active_participants: number; rating: number | null; review_count: number; program_change: number | null; enrollment_change: number | null };

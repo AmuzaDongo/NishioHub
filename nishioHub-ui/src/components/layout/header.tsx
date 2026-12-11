@@ -116,17 +116,8 @@ export function Header({
       to: "/programs",
       links: [
         ["Explore Programs", "/programs"],
-        ["How It Works", "/how-it-works"],
-      ],
-    },
-    {
-      name: "Learning",
-      to: "/learn",
-      links: [
         ["Learning Resources", "/learn"],
-        ["Payments & Billing", "/billing"],
-        ["My Learning", hasRole(user, "mentee") ? "/learning-area" : start],
-        ["My Goals", hasRole(user, "mentee") ? "/my-goals" : start],
+        ["How It Works", "/how-it-works"],
       ],
     },
     {

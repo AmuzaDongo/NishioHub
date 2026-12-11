@@ -8,6 +8,7 @@ class MentorProfile < ApplicationRecord
   has_many :skills, through: :mentor_skills
   has_one_attached :avatar
 
+  validates :management_status, inclusion: { in: %w[active inactive suspended] }
   validates :user_id, uniqueness: true
   validates :title, presence: true, length: { maximum: 150 }
   validates :bio, length: { maximum: 2000 }, allow_blank: true

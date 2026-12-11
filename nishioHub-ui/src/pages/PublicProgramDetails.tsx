@@ -11,7 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ProgramInquiryForm } from '@/components/program-inquiry-form';
 import { operationError } from '@/components/admin/dashboard-operations';
-import { getPublicProgram, programStages, type PublicProgramDetail } from '@/lib/public-programs-api';
+import { getPublicProgram, type PublicProgramDetail } from '@/lib/public-programs-api';
 import { assetUrl, platformDate, usePlatform } from '@/lib/platform-context';
 import { useAuth } from '@/lib/auth-context';
 import { isPlatformAdmin } from '@/lib/utils';
@@ -44,7 +44,7 @@ function ProgramPage({rawId}:{rawId:string}){
   const program=query.data;
   if(!valid||query.isError)return <MainLayout announcement={false} onSearch={()=>navigate('/programs')} searchLabel="Search programs"><Helmet><title>Program unavailable | {platform.platform_name}</title></Helmet><section className="mx-auto min-h-[55vh] max-w-3xl px-5 py-16 text-center"><h1 className="text-3xl font-extrabold">Program unavailable</h1><p role="alert" className="mt-4 text-sm">{!valid?'Choose a valid program.':operationError(query.error)}</p><div className="mt-6 flex flex-wrap justify-center gap-3"><Link to="/programs" className={outline}>Back to Programs</Link>{valid&&<button type="button" className={outline} onClick={()=>query.refetch()}>Retry</button>}</div></section></MainLayout>;
   if(query.isPending||!program)return <MainLayout announcement={false} onSearch={()=>navigate('/programs')} searchLabel="Search programs"><DetailsSkeleton/></MainLayout>;
-  const details=program.public_details;const isPrimary=program.audience_stages.includes('primary');const stage=program.audience_stages[0];const stageLabel=programStages[stage as keyof typeof programStages];
+  const details=program.public_details;const isPrimary=program.audience_stages.includes('primary');const stage=program.audience_stages[0];const stageLabel=program.stage_labels?.[stage];
   const hero=program.image&&!imageFailed?assetUrl(program.image):isPrimary?'/images/programs/young-learners-hero.webp':'/images/programs/programs-stages-hero.webp';
   const titleParts=program.title.trim().split(/\s+/);const titleStart=titleParts.length>2?titleParts.slice(0,-2).join(' '):program.title;const titleEnd=titleParts.length>2?titleParts.slice(-2).join(' '):'';
   const benefits=details.benefits.length?details.benefits:program.objectives.slice(0,6);

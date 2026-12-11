@@ -2347,7 +2347,9 @@ CREATE TABLE public.mentor_profiles (
     timezone character varying(64) DEFAULT 'UTC'::character varying NOT NULL,
     is_published boolean DEFAULT true NOT NULL,
     industry character varying(100),
-    mentorship_formats jsonb DEFAULT '["online"]'::jsonb NOT NULL
+    mentorship_formats jsonb DEFAULT '["online"]'::jsonb NOT NULL,
+    management_status character varying DEFAULT 'active'::character varying NOT NULL,
+    CONSTRAINT mentor_management_status_valid CHECK (((management_status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying, 'suspended'::character varying])::text[])))
 );
 
 
@@ -9434,6 +9436,8 @@ ALTER TABLE ONLY public.report_runs
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261208000100'),
+('20261208000000'),
 ('20261203000000'),
 ('20261201000600'),
 ('20261201000500'),

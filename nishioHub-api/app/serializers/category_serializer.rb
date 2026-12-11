@@ -1,6 +1,7 @@
 class CategorySerializer
-  def initialize(category)
+  def initialize(category, program_count: nil)
     @category = category
+    @program_count = program_count
   end
 
   def as_json(*)
@@ -17,6 +18,7 @@ class CategorySerializer
       position: @category.position,
       is_active: @category.is_active,
       parent_id: @category.parent_id,
+      program_count: @program_count || @category.platform_programs.count,
       service_count: @category.services.size,
       created_at: @category.created_at&.iso8601,
       updated_at: @category.updated_at&.iso8601

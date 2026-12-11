@@ -62,6 +62,12 @@ module AdminUserManagement
       attributes = data.slice(*FIELDS)
       %w[full_name email phone_number affiliation].each { |key| attributes[key] = attributes[key].to_s.strip if attributes.key?(key) }
       attributes['email'] = attributes['email'].downcase if attributes.key?('email')
+      if attributes.key?('phone_number')
+        attributes['phone_number'] = ApplicationPhoneNumber.normalize(attributes['phone_number'])
+        unless attributes['phone_number'].match?(ApplicationPhoneNumber::FORMAT)
+          raise Administration::Rejected.new('Enter a valid phone number with its country code.', :unprocessable_entity)
+        end
+      end
       target.assign_attributes(attributes)
       target.is_verified = false if !creating && target.will_save_change_to_email? && !data.key?('is_verified')
       target.role = primary
@@ -70,13 +76,30 @@ module AdminUserManagement
       target.auth_version += 1 if sensitive
       target.password = data['password'] if changing_password
       Administration.ensure_super_admin_remains!(target, roles: roles, active: target.is_active?) unless creating
+      if data.key?('avatar')
+        file = data['avatar']
+        unless file.is_a?(ActionDispatch::Http::UploadedFile) && file.size.positive? && file.size <= 5.megabytes && Marcel::MimeType.for(file.tempfile).in?(%w[image/jpeg image/png image/webp])
+          raise Administration::Rejected.new('Choose a JPEG, PNG or WebP image up to 5 MB.', :unprocessable_entity)
+        end
+        target.avatar = file
+      end
       target.save!
+      if data.key?('avatar')
+        target.touch
+        if (mentor_profile = target.mentor_profile)
+          mentor_profile.lock!
+          mentor_profile.avatar = target.avatar.blob
+          mentor_profile.save!
+          mentor_profile.touch
+        end
+      end
       target.additional_roles = roles.reject { |role| role.id == primary.id } if roles_changed
       target.profile&.update!(phone_number: target.phone_number) if attributes.key?('phone_number')
       target.refresh_tokens.update_all(revoked: true) if sensitive
-      target.reload
+      # Reload clears pending Active Storage uploads before after_commit can write them.
       after = snapshot(target)
       changes = after.each_with_object({}) { |(key, value), memo| memo[key] = { before: before[key], after: value } unless before[key] == value }
+      changes['avatar_changed'] = true if data.key?('avatar')
       changes['password_changed'] = true if changing_password
       Administration.audit!(actor, creating ? 'user.created' : 'user.updated', target, changes) if changes.any?
       target

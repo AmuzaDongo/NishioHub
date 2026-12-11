@@ -24,8 +24,8 @@ class Api::V1::AdminUsersController < ApplicationController
 
   def show
     Administration.authorize!(current_user, 'users.read')
-    user = User.includes(:role, :additional_roles).find(params[:id])
-    render json: { user: serialize(user), history: AdministrationAudit.where(target_type: 'User', target_id: user.id).order(id: :desc).limit(20).as_json(only: %i[id actor_name action changeset created_at]) }
+    user = User.includes(:role, :additional_roles, :profile, avatar_attachment: :blob).find(params[:id])
+    render json: AdminUserDetails.new(user, current_user, params).call
   end
 
   def create
@@ -37,6 +37,19 @@ class Api::V1::AdminUsersController < ApplicationController
   def update
     Administration.authorize!(current_user, 'users.update')
     user = AdminUserManagement.save!(current_user, user_data, target: User.find(params[:id]))
+    render json: serialize(user)
+  end
+
+  def avatar
+    user = nil
+    Administration.transaction do
+      current_user.reload
+      Administration.authorize!(current_user, 'users.update')
+      user = User.lock.find(params[:id])
+      Administration.manage_user!(current_user, user)
+      AdminUserManagement.revision!(user, params[:lock_version])
+      AccountAvatar.replace!(user, params[:avatar], actor: current_user)
+    end
     render json: serialize(user)
   end
 
@@ -151,9 +164,19 @@ class Api::V1::AdminUsersController < ApplicationController
 
   def user_data
     source = params.require(:user)
+    if source.is_a?(String) && request.media_type == 'multipart/form-data'
+      begin
+        parsed = JSON.parse(source)
+      rescue JSON::ParserError
+        raise Administration::Rejected.new('Account details could not be read', :unprocessable_entity)
+      end
+      source = ActionController::Parameters.new(parsed) if parsed.is_a?(Hash)
+    end
     raise Administration::Rejected.new('User must be an object', :unprocessable_entity) unless source.is_a?(ActionController::Parameters)
     source.permit(:full_name, :email, :phone_number, :affiliation, :is_active, :is_verified,
-      :primary_role_id, :password, :lock_version, role_ids: []).to_h
+      :primary_role_id, :password, :lock_version, role_ids: []).to_h.tap do |data|
+        data['avatar'] = params[:avatar] if params.key?(:avatar)
+      end
   end
 
   def selected_ids

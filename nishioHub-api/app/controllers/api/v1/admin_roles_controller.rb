@@ -1,4 +1,5 @@
 class Api::V1::AdminRolesController < ApplicationController
+  rescue_from ActiveRecord::RecordNotUnique, with: -> { render_error('This role name is already in use. Choose another name.', :unprocessable_entity) }
   before_action :require_admin!
   before_action { response.headers['Cache-Control'] = 'no-store' }
 
@@ -15,8 +16,10 @@ class Api::V1::AdminRolesController < ApplicationController
 
   def update
     Administration.authorize!(current_user, 'roles.manage')
+    previous_auth_version = current_user.auth_version
     role = AdminRoleManagement.save!(current_user, role_data, role: Role.find(params[:id]))
-    render json: serialize(role)
+    session_revoked = current_user.reload.auth_version != previous_auth_version
+    render json: serialize(role).merge(actor_session_revoked: session_revoked)
   end
 
   def destroy

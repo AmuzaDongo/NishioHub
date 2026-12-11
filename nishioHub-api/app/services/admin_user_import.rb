@@ -25,11 +25,15 @@ class AdminUserImport
       values = row.to_h.transform_values { |value| value.to_s }
       role = Role.find_by(name: values['role'].strip)
       candidate = User.new(full_name: values['full_name'].strip, email: values['email'].strip.downcase,
-        phone_number: values['phone_number'].strip, affiliation: values['affiliation'].strip, role: role, hashed_password: 'validation-only')
+        phone_number: ApplicationPhoneNumber.normalize(values['phone_number']), affiliation: values['affiliation'].strip, role: role, hashed_password: 'validation-only')
       candidate.valid?
       errors = candidate.errors.full_messages
+      errors << 'Keep the same number of columns as the template' unless row.fields.size == HEADERS.size
+      errors << 'Use a valid phone number with a country code, for example +256772345678' unless candidate.phone_number.to_s.match?(ApplicationPhoneNumber::FORMAT)
+      errors << 'Organisation must be 150 characters or fewer' if candidate.affiliation.to_s.length > 150
+      errors << 'Email is already registered' if User.where('LOWER(email) = ?', candidate.email).exists? && !errors.any? { |error| error.include?('Email has already') }
       errors << 'Select an existing non-administrator role' unless role && !role.administrative?
-      errors << 'Only Mentee accounts can be imported here' if @required_role && role&.canonical_name != @required_role
+      errors << "Only #{@required_role.to_s.capitalize} accounts can be imported here" if @required_role && role&.canonical_name != @required_role
       errors << 'Email appears more than once in this file' if seen_emails.include?(candidate.email)
       errors << 'Phone number appears more than once in this file' if seen_phones.include?(candidate.phone_number)
       begin

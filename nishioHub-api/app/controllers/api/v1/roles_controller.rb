@@ -1,4 +1,5 @@
 class Api::V1::RolesController < ApplicationController
+  rescue_from ActiveRecord::RecordNotUnique, with: -> { render_error('This role name is already in use. Choose another name.', :unprocessable_entity) }
   before_action :require_admin!, except: :mentor_mentee
 
   def mentor_mentee

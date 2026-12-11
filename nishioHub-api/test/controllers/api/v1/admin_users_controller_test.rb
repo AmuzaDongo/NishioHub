@@ -23,6 +23,40 @@ class Api::V1::AdminUsersControllerTest < ActionDispatch::IntegrationTest
     [file, Rack::Test::UploadedFile.new(file.path, 'text/csv')]
   end
 
+  test 'editing normalizes contact details preserves verification on name changes and resets it on email changes' do
+    @mentee.update!(is_verified: true)
+    version = @mentee.lock_version
+    patch "/api/v1/admin/users/#{@mentee.id}", headers: auth_headers(@admin), params: { user: { full_name: ' Updated Learner ', phone_number: '+256 772 654 321', lock_version: version } }, as: :json
+    assert_response :ok
+    assert_equal 'Updated Learner', @mentee.reload.full_name
+    assert_equal '+256772654321', @mentee.phone_number
+    assert @mentee.is_verified?
+    RefreshToken.issue_for(@mentee)
+    patch "/api/v1/admin/users/#{@mentee.id}", headers: auth_headers(@admin), params: { user: { email: ' New.Contact@Example.Test ', lock_version: @mentee.lock_version } }, as: :json
+    assert_response :ok
+    assert_equal 'new.contact@example.test', @mentee.reload.email
+    assert_not @mentee.is_verified?
+    assert @mentee.refresh_tokens.all?(&:revoked?)
+    assert_not_includes response.body, 'hashed_password'
+    patch "/api/v1/admin/users/#{@mentee.id}", headers: auth_headers(@admin), params: { user: { full_name: 'Must not save', phone_number: 'invalid', lock_version: @mentee.lock_version } }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal 'Updated Learner', @mentee.reload.full_name
+  end
+
+  test 'editing status requires its own permission and duplicate normalized phones are rejected' do
+    @admin.role.update!(permissions: %w[users.read users.update])
+    patch "/api/v1/admin/users/#{@mentee.id}", headers: auth_headers(@admin), params: { user: { affiliation: 'New organisation', lock_version: @mentee.lock_version } }, as: :json
+    assert_response :ok
+    assert_equal 'New organisation', @mentee.reload.affiliation
+    patch "/api/v1/admin/users/#{@mentee.id}", headers: auth_headers(@admin), params: { user: { is_active: false, lock_version: @mentee.lock_version } }, as: :json
+    assert_response :forbidden
+    assert @mentee.reload.is_active?
+    @super.update!(phone_number: '+256772654321')
+    patch "/api/v1/admin/users/#{@mentee.id}", headers: auth_headers(@admin), params: { user: { phone_number: '+256 772 654 321', lock_version: @mentee.lock_version } }, as: :json
+    assert_response :unprocessable_entity
+    assert_not_equal @super.phone_number, @mentee.reload.phone_number
+  end
+
   test 'list details roles and management operations require administrator access' do
     get '/api/v1/admin/users'
     assert_response :unauthorized

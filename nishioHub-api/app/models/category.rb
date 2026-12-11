@@ -4,13 +4,20 @@ class Category < ApplicationRecord
 
   belongs_to :parent, class_name: "Category", optional: true
   has_many :children, class_name: "Category", foreign_key: :parent_id, dependent: :nullify
+  has_many :platform_programs, dependent: :restrict_with_error
   has_many :services, dependent: :restrict_with_error
   has_one_attached :image
 
   validates :name, presence: true, uniqueness: true, length: { maximum: 100 }
   validates :slug, presence: true, uniqueness: true, length: { maximum: 100 }
+  validates :image_alt, length: { maximum: 250 }, allow_blank: true
   validates :description, length: { maximum: 1000 }, allow_blank: true
   validates :position, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validate do
+    unless topics.is_a?(Array) && topics.size <= 50 && topics.all? { |topic| topic.is_a?(String) && topic.present? && topic.length <= 100 }
+      errors.add(:topics, 'must contain up to 50 topics of at most 100 characters')
+    end
+  end
   validate :parent_must_exist
   validate :parent_is_not_self
   validate :image_content_type

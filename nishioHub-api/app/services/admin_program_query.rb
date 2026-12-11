@@ -33,6 +33,10 @@ class AdminProgramQuery
     if @params[:category_id].present?
       scope = @params[:category_id] == 'none' ? scope.where(category_id: nil) : scope.where(category_id: id!(@params[:category_id]))
     end
+    if @params[:stage].present?
+      raise Administration::Rejected.new('Choose a valid stage', :unprocessable_entity) unless PlatformProgram::AUDIENCE_STAGES.include?(@params[:stage])
+      scope = scope.where('audience_stages @> ?::jsonb', [@params[:stage]].to_json)
+    end
     scope = scope.where(id: ProgramMentorAssignment.active.where(user_id: id!(@params[:mentor_id])).select(:platform_program_id)) if @params[:mentor_id].present?
     scope = scope.where("#{rating_sql} IS NOT NULL") if @params[:rated_only] == 'true'
     scope

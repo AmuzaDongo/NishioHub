@@ -33,6 +33,7 @@ class Api::V1::AdminProgramsController < ApplicationController
     categories = params[:active_only] == 'true' ? Category.active : Category.all
     categories = categories.where('name ILIKE ?', term) if q.present?
     render json: { people: scope.includes(:profile, :mentor_profile, avatar_attachment: :blob).order(:full_name).limit(100).map { |u| { id: u.id, name: u.full_name, avatar: u.avatar_url } },
+      stages: ProgramCatalog.choices[:stages], themes: ProgramCatalog.choices[:themes],
       categories: categories.order(:name).limit(100).map { |c| { id: c.id, name: c.name } } }
   end
   def create

@@ -1,3 +1,4 @@
+import type { MemberExportFormat } from './member-transfer';
 import api from './axios';
 import type { AdminUser, ImportPreview } from './admin-users-api';
 export type MenteeStatus = 'active' | 'inactive' | 'graduated' | 'suspended';
@@ -32,7 +33,7 @@ export const getMenteeOptions = async (q: string, activeOnly = false) => (await 
 export const saveMentee = async ({ id, mentee }: { id?: number; mentee: MenteeDraft }) => (await (id ? api.patch<ManagedMentee>(`/admin/mentees/${id}`, { mentee }) : api.post<ManagedMentee>('/admin/mentees', { mentee }))).data;
 export const setMenteeStatus = async ({ mentee, status }: { mentee: ManagedMentee; status: MenteeStatus }) => (await api.patch<ManagedMentee>(`/admin/mentees/${mentee.id}/status`, { mentee: { status, lock_version: mentee.lock_version, profile_version: mentee.profile_version } })).data;
 export const bulkMenteeStatus = async ({ mentees, status }: { mentees: ManagedMentee[]; status: MenteeStatus }) => (await api.post('/admin/mentees/bulk-status', { status, user_ids: mentees.map(m => m.id), versions: Object.fromEntries(mentees.map(m => [m.id, { lock_version: m.lock_version, profile_version: m.profile_version }])) })).data;
-export const exportMentees = async (filters: MenteeFilters, userIds: number[]) => (await api.get<Blob>('/admin/mentees/export', { params: { ...filters, ...(userIds.length ? { user_ids: userIds } : {}) }, responseType: 'blob' })).data;
+export const exportMentees = async (filters: MenteeFilters, userIds: number[], format: MemberExportFormat = 'csv') => (await api.get<Blob>('/admin/mentees/export', { params: { ...filters, format, ...(userIds.length ? { user_ids: userIds } : {}) }, responseType: 'blob' })).data;
 export const menteeTemplate = async () => (await api.get<Blob>('/admin/mentees/import-template', { responseType: 'blob' })).data;
 async function importFile(file: File, path: string) { const body = new FormData(); body.append('file', file); return api.post(path, body); }
 export const previewMentees = async (file: File) => (await importFile(file, '/admin/mentees/import-preview')).data as ImportPreview;

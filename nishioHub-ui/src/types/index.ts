@@ -38,6 +38,7 @@ export interface Category {
   position?: number;
   is_active?: boolean;
   parent_id?: number | null;
+  program_count?: number;
   service_count?: number;
   created_at?: string;
   updated_at?: string;

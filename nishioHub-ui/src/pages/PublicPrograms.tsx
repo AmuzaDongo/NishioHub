@@ -1,3 +1,4 @@
+import { useProgramCatalog } from '@/lib/use-program-catalog';
 import { useDeferredValue, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -27,8 +28,6 @@ import { ProgramCardSkeleton } from "@/components/loaders/ProgramCardSkeleton";
 import { operationError } from "@/components/admin/dashboard-operations";
 import {
   getPublicPrograms,
-  programStages,
-  programThemes,
   type PublicProgram,
 } from "@/lib/public-programs-api";
 import { assetUrl, platformDate, usePlatform } from "@/lib/platform-context";
@@ -63,7 +62,7 @@ function ProgramArt({
   className: string;
 }) {
   const [failed, setFailed] = useState(false);
-  const stage = Object.keys(programStages).indexOf(program.audience_stages[0]);
+  const stage = ['primary', 'secondary', 'university', 'career', 'professionals'].indexOf(program.audience_stages[0]);
   if (program.image && !failed)
     return (
       <img
@@ -78,7 +77,7 @@ function ProgramArt({
     return (
       <div
         role='img'
-        aria-label={`Illustrative ${programStages[program.audience_stages[0] as keyof typeof programStages]} portrait`}
+        aria-label={`Illustrative ${program.stage_labels?.[program.audience_stages[0]] || 'learner'} portrait`}
         className={className}
         style={{
           backgroundImage: "url(/images/home/journey-portraits-v2.webp)",
@@ -104,6 +103,9 @@ export default function PublicPrograms() {
   const [params, setParams] = useSearchParams();
   const catalog = useRef<HTMLElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
+  const taxonomy = useProgramCatalog();
+  const { stages: programStages, themes: programThemes } = taxonomy;
+  const categoryId = params.get("category_id") || "";
   const stage = params.get("stage") || "";
   const theme = params.get("theme") || "";
   const search = params.get("q") || "";
@@ -114,10 +116,11 @@ export default function PublicPrograms() {
   const all = params.get("view") === "all";
   const selected = params.get("program") || "";
   const programs = useQuery({
-    queryKey: ["public-programs", stage, theme, q, page, all],
+    queryKey: ["public-programs", stage, theme, categoryId, q, page, all],
     queryFn: () =>
       getPublicPrograms({
         stage,
+        category_id: categoryId,
         theme,
         q,
         page,
@@ -292,7 +295,7 @@ export default function PublicPrograms() {
           >
             {[["", "All Programs"], ...Object.entries(programStages)].map(
               ([key, label], i) => {
-                const Icon = i === 0 ? Grid2X2 : stageIcons[i - 1];
+                const Icon = i === 0 ? Grid2X2 : (stageIcons[i - 1] || GraduationCap);
                 return (
                   <button
                     type='button'
@@ -315,6 +318,16 @@ export default function PublicPrograms() {
                 );
               },
             )}
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <label className="text-sm font-semibold" htmlFor="public-program-category">Category</label>
+            <select id="public-program-category" value={categoryId} disabled={taxonomy.isPending || taxonomy.isError} onChange={e => update({ category_id: e.target.value })} className="rounded-lg border border-violet-200 bg-white px-3 py-2 text-sm">
+              <option value="">All Categories</option>
+              {taxonomy.data?.categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+            </select>
+            {taxonomy.isPending && <span role="status" className="text-sm">Loading program choices…</span>}
+            {taxonomy.isError && <button type="button" className="text-sm text-violet-700 underline" onClick={() => taxonomy.refetch()}>Retry loading program choices</button>}
+            {categoryId && <button type="button" className="text-sm text-violet-700 underline" onClick={() => update({ category_id: '' })}>Clear category</button>}
           </div>
           <header className='mb-4 mt-6 flex flex-wrap items-center justify-between gap-3'>
             <h2 className='text-2xl font-extrabold tracking-tight'>

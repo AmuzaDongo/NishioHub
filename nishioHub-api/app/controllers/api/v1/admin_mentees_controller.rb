@@ -4,6 +4,14 @@ class Api::V1::AdminMenteesController < ApplicationController
   before_action -> { Administration.authorize!(current_user, 'users.read') }
   before_action { response.headers['Cache-Control'] = 'no-store' }
   rescue_from ActiveRecord::RecordNotUnique, with: -> { render_error('Email or phone number is already registered', :unprocessable_entity) }
+  def verification
+    source = params.require(:verification)
+    return render_error('Verification must be an object', :unprocessable_entity) unless source.is_a?(ActionController::Parameters)
+    user = AdminMenteeManagement.find!(params[:id])
+    AdminMemberVerification.call(current_user, user, source, kind: 'mentee')
+    render json: AdminMenteeQuery.rows(AdminMenteeQuery.base.where(users: { id: user.id }), current_user).first
+  end
+
   def index
     size = params.fetch(:per_page, 5).to_i
     return render_error('Page size must be 5, 10, 25 or 50', :unprocessable_entity) unless [5, 10, 25, 50].include?(size)
@@ -64,25 +72,15 @@ class Api::V1::AdminMenteesController < ApplicationController
     Administration.authorize!(current_user, 'users.export')
     scope = AdminMenteeQuery.filtered(params)
     scope = scope.where(id: selected_ids) if params[:user_ids].present?
-    return render_error('Filter to at most 10,000 mentees before exporting', :unprocessable_entity) if scope.count > 10000
-    content = CSV.generate do |csv|
-      csv << %w[id full_name email phone_number school grade program mentor progress completed_sessions status joined_at]
-      # Keep export memory bounded and preserve the chosen sort order.
-      ordered = AdminMenteeQuery.ordered(scope, params)
-      (scope.count / 100.0).ceil.times do |index|
-        AdminMenteeQuery.rows(ordered.limit(100).offset(index * 100), current_user).each do |u|
-          csv << [u[:id], u[:full_name], u[:email], u[:phone_number], u[:school], u[:grade], u.dig(:program, :title), u.dig(:mentor, :name), u[:progress], u[:completed_sessions], u[:status], u[:created_at]].map { |cell| AdminUserQuery.csv_cell(cell) }
-        end
-      end
-    end
-    Administration.audit!(current_user, 'mentees.exported', current_user, { count: scope.count })
-    send_data content, type: 'text/csv; charset=utf-8', filename: 'nishiohub-mentees.csv', disposition: 'attachment'
+    report = AdminMemberExport.new(kind: 'mentee', scope: AdminMenteeQuery.ordered(scope, params), params: params, actor: current_user)
+    content = report.content
+    Administration.audit!(current_user, 'mentees.exported', current_user, { count: report.count, format: report.format })
+    send_data content, type: report.content_type, filename: report.filename, disposition: 'attachment'
   end
+
   def import_template
     Administration.authorize!(current_user, 'users.import')
-    role = Role.all.find { |r| r.canonical_name == 'mentee' }
-    content = CSV.generate { |csv| csv << AdminUserImport::HEADERS; csv << ['Example Learner', 'learner@example.test', '+256700000001', role&.name || 'mentee', 'Example School', 'ReplaceWithPrivatePassword'] }
-    send_data content, type: 'text/csv', filename: 'nishiohub-mentee-template.csv'
+    send_data CSV.generate_line(AdminUserImport::HEADERS), type: 'text/csv', filename: 'nishiohub-mentee-template.csv'
   end
   def import_preview
     Administration.authorize!(current_user, 'users.import')

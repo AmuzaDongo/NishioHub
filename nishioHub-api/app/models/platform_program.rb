@@ -1,7 +1,7 @@
 class PlatformProgram < ApplicationRecord
   validate { ProgramPublicDetails.validate(self) }
-  AUDIENCE_STAGES=%w[primary secondary university career professionals].freeze
-  THEMES=%w[career_guidance academic_support digital_skills entrepreneurship leadership wellbeing industry_exposure innovation].freeze
+  AUDIENCE_STAGES=ProgramCatalog::STAGES.keys.freeze
+  THEMES=ProgramCatalog::THEMES.keys.freeze
   validates :featured, inclusion: {in:[true,false]}
   validate do
     {audience_stages:AUDIENCE_STAGES,themes:THEMES}.each do |field,allowed|

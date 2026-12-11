@@ -83,16 +83,7 @@ class Api::V1::SettingsController < ApplicationController
   end
 
   def avatar
-    file = params[:avatar]
-    unless file.is_a?(ActionDispatch::Http::UploadedFile) && file.content_type.in?(%w[image/jpeg image/png image/webp]) && file.size <= 5.megabytes
-      return render_error("Choose a JPEG, PNG, or WebP image up to 5 MB", :unprocessable_entity)
-    end
-    # Identify the bytes as well as the declared content type.
-    detected = Marcel::MimeType.for(file.tempfile)
-    unless detected.in?(%w[image/jpeg image/png image/webp])
-      return render_error("This file is not a supported image", :unprocessable_entity)
-    end
-    current_user.avatar.attach(file)
+    AccountAvatar.replace!(current_user, params[:avatar], actor: current_user)
     render json: workspace
   end
 

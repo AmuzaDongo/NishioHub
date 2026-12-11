@@ -8,6 +8,21 @@ Rails.application.routes.draw do
       get 'me/mentor-application/documents/:kind', to: 'mentor_applications#document'
       delete 'me/mentor-application/documents/:kind', to: 'mentor_applications#remove_document'
       post 'me/mentor-application/submit', to: 'mentor_applications#submit'
+      get 'admin/mentors', to: 'admin_mentors#index'
+      post 'admin/mentors', to: 'admin_mentors#create'
+      get 'admin/mentors/options', to: 'admin_mentors#options'
+      get 'admin/mentors/export', to: 'admin_mentors#export'
+      get 'admin/mentors/import-template', to: 'admin_mentors#import_template'
+      post 'admin/mentors/import-preview', to: 'admin_mentors#import_preview'
+      post 'admin/mentors/import', to: 'admin_mentors#import_mentors'
+      post 'admin/mentors/bulk-status', to: 'admin_mentors#bulk_status'
+      get 'admin/mentors/:id', to: 'admin_mentors#show'
+      get 'admin/mentors/:id/records/:kind', to: 'admin_mentors#records'
+      patch 'admin/mentors/:id/verification', to: 'admin_mentors#verification'
+      patch 'admin/users/:id/avatar', to: 'admin_users#avatar'
+      patch 'admin/mentors/:id/avatar', to: 'admin_mentors#avatar'
+      patch 'admin/mentors/:id/programs', to: 'admin_mentors#assign_programs'
+      patch 'admin/mentors/:id', to: 'admin_mentors#update'
       get 'admin/mentor-applications', to: 'admin_mentor_applications#index'
       get 'admin/mentor-applications/:id', to: 'admin_mentor_applications#show'
       get 'admin/mentor-applications/:id/documents/:kind', to: 'admin_mentor_applications#document'
@@ -83,6 +98,7 @@ Rails.application.routes.draw do
       get 'me/resource-bookmarks', to: 'public_learning_resources#bookmarks'
       put 'me/resource-bookmarks/:id', to: 'public_learning_resources#save_bookmark'
       delete 'me/resource-bookmarks/:id', to: 'public_learning_resources#remove_bookmark'
+      get 'platform/programs/catalog', to: 'public_programs#catalog'
       get 'platform/programs', to: 'public_programs#index'
       get 'platform/programs/:id', to: 'public_programs#show'
       post 'platform/programs/:id/inquiries', to: 'public_inquiries#create_program_request'
@@ -327,6 +343,7 @@ Rails.application.routes.draw do
       get 'admin/mentees/:id/certificates/:certificate_id', to: 'admin_mentee_details#certificate'
       get 'admin/mentees/:id', to: 'admin_mentees#show'
       patch 'admin/mentees/:id', to: 'admin_mentees#update'
+      patch 'admin/mentees/:id/verification', to: 'admin_mentees#verification'
       patch 'admin/mentees/:id/status', to: 'admin_mentees#status'
 
       get 'admin/user_access', to: 'admin_users#access'
@@ -412,6 +429,7 @@ Rails.application.routes.draw do
       patch "category/:id", to: "categories#update"
       delete "category/:id", to: "categories#destroy"
 
+      get "admin/categories", to: "categories#workspace"
       resources :categories, only: %i[index show create update destroy] do
         collection do
           get "by-slug/:slug", action: :show_by_slug

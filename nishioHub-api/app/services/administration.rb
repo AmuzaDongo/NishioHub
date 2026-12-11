@@ -65,7 +65,7 @@ module Administration
     end
     if attributes.key?('permissions')
       requested = attributes['permissions']
-      if requested.is_a?(Array) && requested.any? { |permission| !actor.management_permission?(permission) }
+      if requested.is_a?(Array) && (requested - role.effective_permissions).any? { |permission| !actor.management_permission?(permission) }
         raise Rejected, 'You cannot grant permissions you do not hold'
       end
       if role.builtin? && !role.administrative? && requested.present?

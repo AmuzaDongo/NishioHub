@@ -10,16 +10,18 @@ module AdminRoleManagement
       if attributes.key?('name') && !attributes['name'].to_s.match?(/\A[a-z][a-z0-9_]{1,49}\z/)
         raise Administration::Rejected.new('Role names must use 2–50 lowercase letters, numbers or underscores', :unprocessable_entity)
       end
-      if creating && attributes['name'].to_s.gsub('_', '').in?(Role::BUILT_INS)
+      if (creating || !role.builtin?) && attributes.key?('name') && attributes['name'].to_s.gsub('_', '').in?(Role::BUILT_INS)
         raise Administration::Rejected.new('Built-in role names are reserved', :unprocessable_entity)
       end
       Administration.manage_role!(actor, role, attributes)
       AdminUserManagement.revision!(role, data['lock_version']) unless creating
+      attributes['permissions'] = attributes['permissions'].uniq if attributes['permissions'].is_a?(Array)
+      before_permissions = role.effective_permissions.sort
       before = creating ? {} : role.attributes.slice('name', 'description', 'permissions')
       role.assign_attributes(attributes)
       role.permissions ||= [] if creating
       role.save!
-      if !creating && before['permissions'] != role.permissions
+      if !creating && before_permissions != role.effective_permissions.sort
         affected = User.where(AdminUserQuery.role_condition([role.id]))
         affected.update_all('auth_version = auth_version + 1, lock_version = lock_version + 1')
         RefreshToken.where(user_id: affected.select(:id)).update_all(revoked: true)
