@@ -3,16 +3,18 @@ FROM node:22-alpine AS builder
 
 WORKDIR /app
 
+ARG NODE_MAX_OLD_SPACE_SIZE=4096
+ARG VITE_API_BASE_URL=https://api.nishiohub.com/api/v1
+
+ENV NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE}" \
+    VITE_API_BASE_URL=${VITE_API_BASE_URL} \
+    NPM_CONFIG_AUDIT=false \
+    NPM_CONFIG_FUND=false
+
 COPY package.json package-lock.json ./
 COPY patches ./patches
 
-RUN npm ci
-
-COPY . .
-
-ARG VITE_API_BASE_URL=https://api.nishiohub.com/api/v1
-
-ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+RUN npm ci --no-audit --no-fund
 
 RUN npm run build
 
