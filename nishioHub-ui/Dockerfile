@@ -16,6 +16,10 @@ COPY patches ./patches
 
 RUN npm ci --no-audit --no-fund
 
+# Copy application sources after installing dependencies to preserve layer caching.
+# .dockerignore excludes local dependencies, build output, and environment files.
+COPY . .
+
 RUN npm run build
 
 
