@@ -4,7 +4,7 @@ The Rails API owns every email request. React never connects to Mailtrap. Only `
 
 ## Configuration and activation
 
-Use the placeholders in `nishioHub-api/.env.example` for local development and `ops/production.env.example` for the server. Do not commit live values, put credentials in Vite variables, bake them into images, or paste them into deployment logs.
+Configure local development in `nishioHub-api/.env` and the server in `/var/www/nishioHub/.env`. Do not commit live values, put credentials in Vite variables, bake them into images, or paste them into deployment logs.
 
 | Variable | Value / purpose |
 | --- | --- |

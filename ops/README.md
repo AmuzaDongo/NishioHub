@@ -6,7 +6,7 @@ Pushes to `main` automatically deploy the exact tested commit. Pull requests run
 
 1. Install Docker Engine and the current Compose plugin (`docker compose`, minimum v2.20), Git, curl, tar, and flock. Give the deployment account access to Docker and ownership of `/var/www/nishioHub`. Docker group membership grants administrative access; use a dedicated deployment account.
 2. Point DNS A records for `nishiohub.com`, `www.nishiohub.com` and `api.nishiohub.com` to the server. If AAAA records exist, they must reach this server too. Allow inbound TCP 80 and 443, plus your SSH port. An existing host Nginx/Apache must release 80/443 before the container proxy starts.
-3. Copy `ops/production.env.example` to `/var/www/nishioHub/.env`, fill every required value, and run `chmod 600 /var/www/nishioHub/.env`. Reuse the existing PostgreSQL password and Rails master key. Generate independent random values for the three application secrets (for example `openssl rand -hex 64`). Set a real `LETSENCRYPT_EMAIL`. SMTP is optional. Do not commit production secrets.
+3. Create `/var/www/nishioHub/.env` with the required variables from `docker-compose.yml` (`POSTGRES_PASSWORD`, `RAILS_MASTER_KEY`, `SECRET_KEY_BASE`, `SECRET_KEY`, `EMAIL_TOKEN_SECRET`, and `LETSENCRYPT_EMAIL`), and run `chmod 600 /var/www/nishioHub/.env`. Reuse the existing PostgreSQL password and Rails master key. Generate independent random values for the three application secrets (for example `openssl rand -hex 64`). Set a real `LETSENCRYPT_EMAIL`. SMTP is optional. Do not commit production secrets.
 4. Configure GitHub Actions secrets (repository secrets or the `production` environment): `SERVER_HOST`, `SERVER_USER`, `SERVER_SSH_KEY`, `SERVER_KNOWN_HOSTS`, optionally `SERVER_PORT` (default 22). The SSH public key must be authorized on the server. Verify the server host-key fingerprint through a trusted channel before adding its known-hosts entry. Optional variable `DEPLOY_PATH` changes the base directory. The environment must permit `main`; leave manual approval disabled for fully automatic deployments.
 5. Push the committed deployment changes to `main`, or run the workflow from `main`. This workspace is not deployed until the changes are committed/pushed and server prerequisites are satisfied.
 
@@ -43,7 +43,7 @@ For a custom deployment base, adjust both cron paths. Verify issuance/renewal wi
 ```bash
 bash -n ops/deploy.sh ops/renew-certificates.sh
 python3 -m unittest discover -s ops/tests -v
-docker compose --env-file ops/production.env.example config --quiet
+docker compose --env-file /var/www/nishioHub/.env config --quiet
 ```
 
 Production Compose commands must use the active release file, production env file and fixed project name `nishiohub`, not an arbitrary checkout. `/up` verifies API boot and PostgreSQL access; UI `/healthz` verifies its serving container. HTTPS probes verify the proxy and certificate paths. Read service logs to diagnose failures, without printing the production environment or complete Compose configuration.

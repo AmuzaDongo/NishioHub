@@ -24,8 +24,9 @@ backend.
 ```bash
 cd nishioHub-api-rails
 bin/setup
-cp .env.example .env
-# edit .env: DATABASE_URL, SECRET_KEY, EMAIL_TOKEN_SECRET
+touch .env
+chmod 600 .env
+# Set DATABASE_URL, SECRET_KEY, and EMAIL_TOKEN_SECRET in .env
 bin/rails db:create db:migrate db:seed
 bin/rails server -p 3000
 ```

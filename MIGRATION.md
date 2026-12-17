@@ -15,7 +15,7 @@ no Python service, no proxy, and no second backend.
 ## What was removed
 
 - `nishioHub-API/` — the entire FastAPI service: `app/`, `migrations/`,
-  `alembic.ini`, `requirements.txt`, `.env.example`, `.gitignore`, `README.md`,
+  `alembic.ini`, `requirements.txt`, `.gitignore`, `README.md`,
   and `media/`.
 - Its Python test suite, Dockerfile/entrypoint, and Python environment files.
 - FastAPI/Python references in the project docs and the Rails test name.
@@ -30,8 +30,9 @@ Backend:
 ```bash
 cd nishioHub-api
 bin/setup
-cp .env.example .env
-# edit .env: DATABASE_URL, SECRET_KEY, EMAIL_TOKEN_SECRET
+touch .env
+chmod 600 .env
+# Set DATABASE_URL, SECRET_KEY, and EMAIL_TOKEN_SECRET in .env
 bin/rails db:create db:migrate db:seed
 bin/rails server -p 3000
 ```

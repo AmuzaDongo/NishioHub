@@ -13,12 +13,20 @@ concurrency:
 jobs:
   deployment-config:
     runs-on: ubuntu-latest
+    env:
+      # Disposable values for Compose validation/builds; production uses the server .env.
+      POSTGRES_PASSWORD: ci_compose_password
+      RAILS_MASTER_KEY: 00000000000000000000000000000000
+      SECRET_KEY_BASE: ci_compose_secret_key_base
+      SECRET_KEY: ci_compose_secret_key
+      EMAIL_TOKEN_SECRET: ci_compose_email_token_secret
+      LETSENCRYPT_EMAIL: ci@example.com
     steps:
       - uses: actions/checkout@v4
       - run: bash -n ops/deploy.sh ops/renew-certificates.sh ops/prepare-known-hosts.sh nishioHub-api/bin/docker-entrypoint
       - run: python3 -m unittest discover -s ops/tests -v
-      - run: docker compose --env-file ops/production.env.example config --quiet
-      - run: docker compose --env-file ops/production.env.example build api ui
+      - run: docker compose --env-file /dev/null config --quiet
+      - run: docker compose --env-file /dev/null build api ui
   ui:
     runs-on: ubuntu-latest
     steps:

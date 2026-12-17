@@ -9,7 +9,6 @@
 !/public/uploads/.keep
 .env
 .env.*
-!.env.example
 
 .bundle
 
