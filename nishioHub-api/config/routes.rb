@@ -503,6 +503,27 @@ Rails.application.routes.draw do
       post "me/learning_area/:course_id/enroll", to: "learning_area#enroll"
       post "me/learning_area/:course_id/lessons/:lesson_id/complete", to: "learning_area#complete_lesson"
 
+      get 'mentor/sessions', to: 'mentor_sessions#index'
+      get 'mentor/sessions/options', to: 'mentor_sessions#options'
+      get 'mentor/sessions/export', to: 'mentor_sessions#export'
+      post 'mentor/sessions', to: 'mentor_sessions#create'
+      get 'mentor/sessions/:id', to: 'mentor_sessions#show'
+      patch 'mentor/sessions/:id', to: 'mentor_sessions#update'
+      patch 'mentor/sessions/:id/status', to: 'mentor_sessions#status'
+      patch 'mentor/sessions/:id/participants/:participant_id', to: 'mentor_sessions#attendance'
+      get 'mentor/sessions/:id/sections/:section', to: 'mentor_sessions#section'
+      post 'mentor/sessions/:id/assets', to: 'mentor_sessions#add_asset'
+      delete 'mentor/sessions/:id/assets/:asset_id', to: 'mentor_sessions#remove_asset'
+      post 'mentor/sessions/:id/assets/:asset_id/access', to: 'mentor_sessions#asset_access'
+      get 'mentor/sessions/:id/assets/:asset_id/file', to: 'mentor_sessions#asset_file'
+      post 'mentor/sessions/:id/notes', to: 'mentor_sessions#save_note'
+      patch 'mentor/sessions/:id/notes/:note_id', to: 'mentor_sessions#save_note'
+      delete 'mentor/sessions/:id/notes/:note_id', to: 'mentor_sessions#remove_note'
+      post 'mentor/sessions/:id/follow-up', to: 'mentor_sessions#follow_up'
+      patch 'mentor/sessions/:id/cover', to: 'mentor_sessions#cover'
+      get "me/mentees", to: "mentor_mentees#index"
+      get "me/mentees/:id/records/:kind", to: "mentor_mentees#records"
+      get "me/mentees/:id", to: "mentor_mentees#show"
       get "me/mentorship", to: "mentorship#show"
       post "me/mentorship/goals", to: "mentorship#create_goal"
       patch "me/mentorship/goals/:id", to: "mentorship#update_goal"

@@ -1,337 +1,92 @@
-import { useState } from "react";
-import { Link, Navigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { MainLayout } from "@/components/layout/main-layout";
-import { hasRole, isPlatformAdmin, roleName } from "@/lib/utils";
-import { useAuth } from "@/lib/auth-context";
-import { useServices } from "@/lib/services-context";
-import { useMessaging } from "@/lib/messaging-context";
-import { CalendarClock, DollarSign, MessageSquare, PlusCircle, Users } from "lucide-react";
+import { useState, type ReactNode } from 'react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ArrowRight, Bell, BookOpen, CalendarDays, ChevronDown, ChevronRight, Download, GraduationCap, Home, Menu, Plus, Search, Target, Trophy, Users, X, Zap } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { DashboardSkeleton } from '@/components/loaders/DashboardSkeleton';
+import { PageLoader } from '@/components/loaders/PageLoader';
+import { useAuth } from '@/lib/auth-context';
+import { useMessaging } from '@/lib/messaging-context';
+import { assetUrl, usePlatform } from '@/lib/platform-context';
+import { getMyMentorship } from '@/lib/mentorship-api';
+import { mentorNavigation } from '@/lib/mentor-navigation';
+import { hasRole, isPlatformAdmin } from '@/lib/utils';
+import { useUnreadNotifications } from '@/hooks/use-unread-notifications';
+import { toast } from 'sonner';
+import './my-mentorship.css';
+import './mentor-dashboard.css';
+
+function Portrait({ name, src }: { name: string; src?: string | null }) {
+  return <Avatar><AvatarImage src={src ? assetUrl(src) : undefined} alt={name} /><AvatarFallback>{name.split(' ').map(word => word[0]).slice(0, 2).join('')}</AvatarFallback></Avatar>;
+}
+function Panel({ title, icon: Icon, action, children, className = '' }: { title: string; icon: typeof Users; action?: ReactNode; children: ReactNode; className?: string }) {
+  return <section className={`mentorship-panel ${className}`}><div className="mentorship-section-heading"><h2><Icon size={24} />{title}</h2>{action}</div>{children}</section>;
+}
+const viewAll = (to: string) => <Link className="mentorship-text-action" to={to}>View all <ArrowRight size={16} /></Link>;
 
 export default function DashboardPage() {
-  const { user } = useAuth();
-  const { getServicesByMentor, bookings } = useServices();
-  const { hasUnreadMessages } = useMessaging();
-  const [view, setView] = useState<"upcoming" | "past" | "all">("upcoming");
-  
+  const { user, isLoading, logout } = useAuth();
+  const platform = usePlatform();
+  const { unreadCount } = useMessaging();
+  const notifications = useUnreadNotifications();
+  const location = useLocation();
+  const report = location.pathname === '/mentor/reports';
+  const activityPage = location.pathname === '/mentor/activities';
+  const pageTitle = report ? 'Mentorship Reports' : activityPage ? 'Recent Activities' : 'Mentor Dashboard';
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [months, setMonths] = useState(3);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const query = useQuery({ queryKey: ['my-mentorship', user?.id], queryFn: getMyMentorship, enabled: !!user && hasRole(user, 'mentor') && !isPlatformAdmin(user), refetchInterval: 60000 });
+  if (isLoading) return <PageLoader label="Loading your dashboard…" />;
+  if (!user) return <Navigate to="/login" replace />;
   if (isPlatformAdmin(user)) return <Navigate to="/admin" replace />;
-  if (roleName(user) === "mentee") return <Navigate to="/mentee/dashboard" replace />;
-
-  // Redirect if user is not a mentor
-  if (!user || !hasRole(user, "mentor")) {
-    return <Navigate to="/" />;
+  if (!hasRole(user, 'mentor')) return <Navigate to={hasRole(user, 'mentee') ? '/mentee/dashboard' : '/profile'} replace />;
+  const data = query.data;
+  const name = data?.mentor.name || user.full_name;
+  const avatar = data?.mentor.avatar || user.avatar;
+  const matches = (value: string) => value.toLowerCase().includes(search.trim().toLowerCase());
+  const mentees = data?.mentees.filter(mentee => matches(`${mentee.name} ${mentee.school || ''}`)) || [];
+  const upcoming = data?.sessions.filter(session => session.status === 'confirmed' && new Date(session.scheduledAt).getTime() >= Date.now() && matches(`${session.service?.title || ''} ${session.mentee?.name || ''}`)).sort((a, b) => +new Date(a.scheduledAt) - +new Date(b.scheduledAt)) || [];
+  const activities = data?.dashboard.activities.filter(activity => matches(activity.title)) || [];
+  const chart = data?.dashboard.months.slice(-months) || [];
+  const scheduled = chart.reduce((sum, month) => sum + month.sessions, 0);
+  const completed = chart.reduce((sum, month) => sum + month.completed, 0);
+  const progress = scheduled ? Math.round(completed / scheduled * 100) : null;
+  const dateLabel = (value: string | Date) => new Date(value).toLocaleString(undefined, { timeZone: data?.dashboard.timezone || 'Africa/Kampala', dateStyle: 'medium', timeStyle: 'short' });
+  const profileLink = `${window.location.origin}/mentors/${user.id}`;
+  async function copyInvite() {
+    try { await navigator.clipboard.writeText(profileLink); toast.success('Mentor profile link copied'); }
+    catch { toast.error('Copy the profile link from the field below.'); }
   }
-  
-  const mentorServices = getServicesByMentor(String(user.id));
-  const mentorBookings = bookings.filter(booking => String(booking.mentorId) === String(user.id));
-  
-  // Calculate some stats
-  const completedBookings = mentorBookings.filter(b => b.status === "completed");
-  const totalEarnings = completedBookings.reduce((sum, b) => sum + b.totalPrice, 0);
-  const uniqueMentees = new Set(mentorBookings.map(b => b.menteeId)).size;
-  
-  // Filter bookings based on view
-  const today = new Date();
-  let displayedBookings = mentorBookings;
-  
-  switch (view) {
-    case "upcoming":
-      displayedBookings = mentorBookings.filter(
-        b => new Date(b.scheduledAt) >= today && b.status !== "cancelled"
-      );
-      break;
-    case "past":
-      displayedBookings = mentorBookings.filter(
-        b => new Date(b.scheduledAt) < today || b.status === "completed"
-      );
-      break;
-    // "all" shows everything
+  function downloadReport() {
+    if (!data) return;
+    const csv = ['Month,Scheduled sessions,Completed sessions,Completion percent', ...chart.map(row => `${row.month},${row.sessions},${row.completed},${row.progress ?? ''}`)].join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a'); link.href = url; link.download = 'nishiohub-mentorship-report.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  
-  // Sort bookings by date
-  displayedBookings.sort((a, b) => {
-    if (view === "past") {
-      return new Date(b.scheduledAt).getTime() - new Date(a.scheduledAt).getTime();
-    }
-    return new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime();
-  });
-  
-  return (
-    <MainLayout>
-      <div className="container py-8">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8 gap-4">
-          <div>
-            <h1 className="text-3xl font-bold">Mentor Dashboard</h1>
-            <p className="text-muted-foreground">Manage your services and bookings</p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Button asChild variant="outline"><Link to="/mentor/mentorship"><Users className="h-4 w-4 mr-2" />My Mentorship</Link></Button>
-            <Button asChild variant="outline">
-              <Link to="/messages">
-                <MessageSquare className="h-4 w-4 mr-2" />
-                Messages
-                {hasUnreadMessages && (
-                  <span className="ml-2 h-2 w-2 rounded-full bg-red-500" />
-                )}
-              </Link>
-            </Button>
-            <Button asChild>
-              <Link to="/services/create">
-                <PlusCircle className="h-4 w-4 mr-2" />
-                Create Service
-              </Link>
-            </Button>
-          </div>
-        </div>
-
-        {/* Stats Cards */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Earnings</CardTitle>
-              <DollarSign className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">${totalEarnings}</div>
-              <p className="text-xs text-muted-foreground">
-                From {completedBookings.length} completed sessions
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Active Services</CardTitle>
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                className="h-4 w-4 text-muted-foreground"
-              >
-                <rect width="18" height="18" x="3" y="3" rx="2" />
-                <path d="M9 9h6v6H9z" />
-              </svg>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{mentorServices.length}</div>
-              <p className="text-xs text-muted-foreground">
-                {mentorServices.length === 0 ? "Create your first service" : "Across different categories"}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Upcoming Sessions</CardTitle>
-              <CalendarClock className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {mentorBookings.filter(b => 
-                  new Date(b.scheduledAt) >= today && b.status !== "cancelled"
-                ).length}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Scheduled for the future
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Unique Mentees</CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{uniqueMentees}</div>
-              <p className="text-xs text-muted-foreground">
-                People you've mentored
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Services Table */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold">Your Services</h2>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/services/manage">Manage Services</Link>
-            </Button>
-          </div>
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Service</TableHead>
-                  <TableHead>Price</TableHead>
-                  <TableHead>Duration</TableHead>
-                  <TableHead>Rating</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {mentorServices.length > 0 ? (
-                  mentorServices.map(service => (
-                    <TableRow key={service.id}>
-                      <TableCell className="font-medium">{service.title}</TableCell>
-                      <TableCell>${service.price}</TableCell>
-                      <TableCell>{service.duration} min</TableCell>
-                      <TableCell>
-                        {service.rating ? (
-                          <div className="flex items-center">
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              viewBox="0 0 24 24"
-                              fill="currentColor"
-                              className="h-4 w-4 text-yellow-400"
-                            >
-                              <path fillRule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.007 5.404.433c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.433 2.082-5.006z" clipRule="evenodd" />
-                            </svg>
-                            <span className="ml-1">{service.rating.toFixed(1)}</span>
-                            <span className="ml-1 text-muted-foreground text-xs">({service.reviewCount})</span>
-                          </div>
-                        ) : (
-                          <span className="text-muted-foreground text-sm">No ratings yet</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button asChild size="sm" variant="ghost">
-                          <Link to={`/services/${service.id}`}>View</Link>
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
-                      <div className="flex flex-col items-center gap-2">
-                        <p className="text-muted-foreground">You haven't created any services yet.</p>
-                        <Button asChild size="sm">
-                          <Link to="/services/create">Create Your First Service</Link>
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
-
-        {/* Bookings */}
-        <div>
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
-            <h2 className="text-xl font-semibold">Bookings</h2>
-            <Tabs 
-              value={view} 
-              onValueChange={(v) => setView(v as "upcoming" | "past" | "all")}
-              className="w-full sm:w-auto"
-            >
-              <TabsList className="grid w-full grid-cols-3 sm:w-[400px]">
-                <TabsTrigger value="upcoming">Upcoming</TabsTrigger>
-                <TabsTrigger value="past">Past</TabsTrigger>
-                <TabsTrigger value="all">All</TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </div>
-
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Mentee</TableHead>
-                  <TableHead>Service</TableHead>
-                  <TableHead>Date & Time</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {displayedBookings.length > 0 ? (
-                  displayedBookings.map(booking => {
-                    const service = booking.service || mentorServices.find(s => String(s.id) === String(booking.serviceId));
-                    const mentee = booking.mentee;
-                    return (
-                      <TableRow key={booking.id}>
-                        <TableCell className="font-medium">
-                          <div className="flex items-center space-x-2">
-                            <div className="h-8 w-8 rounded-full bg-muted overflow-hidden">
-                              {mentee?.avatar && (
-                                <img
-                                  src={mentee.avatar}
-                                  alt={mentee.name}
-                                  className="h-full w-full object-cover"
-                                />
-                              )}
-                            </div>
-                            <span>{mentee?.name}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell>{service?.title}</TableCell>
-                        <TableCell>
-                          <div className="space-y-1">
-                            <div>{new Date(booking.scheduledAt).toLocaleDateString()}</div>
-                            <div className="text-sm text-muted-foreground">
-                              {new Date(booking.scheduledAt).toLocaleTimeString([], { 
-                                hour: '2-digit', 
-                                minute: '2-digit' 
-                              })}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              booking.status === "completed" ? "default" :
-                              booking.status === "confirmed" ? "success" :
-                              booking.status === "pending" ? "warning" : "destructive"
-                            }
-                          >
-                            {booking.status.charAt(0).toUpperCase() + booking.status.slice(1)}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button asChild size="sm" variant="ghost">
-                            <Link to={`/bookings/${booking.id}`}>View</Link>
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
-                      <p className="text-muted-foreground">
-                        {view === "upcoming" ? "No upcoming bookings." : 
-                         view === "past" ? "No past bookings." : 
-                         "No bookings yet."}
-                      </p>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
-      </div>
-    </MainLayout>
-  );
+  return <div className="mentorship-shell mentor-dashboard">
+    <header className="mentorship-header"><Link to="/" aria-label="NishioHub home"><img src={assetUrl(platform.logo_url) || '/assets/learning-logo.svg'} alt={platform.platform_name} /></Link><div className="mentorship-search"><Search size={20} /><input aria-label="Search dashboard" placeholder="Search mentees, sessions, resources, or goals…" value={search} onChange={event => setSearch(event.target.value)} />{search && <button aria-label="Clear search" onClick={() => setSearch('')}><X size={16} /></button>}</div><div className="mentorship-account"><Link to="/notifications" className="workspace-notification-bell" aria-label={`Notifications, ${notifications} unread`}><Bell />{notifications > 0 && <span>{notifications > 99 ? '99+' : notifications}</span>}</Link><DropdownMenu><DropdownMenuTrigger asChild><button className="mentorship-account-profile"><Portrait name={name} src={avatar} /><span><strong>{name}</strong><small>Mentor</small></span><ChevronDown size={18} /></button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem asChild><Link to="/mentor/profile">My profile</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/settings">Settings</Link></DropdownMenuItem><DropdownMenuItem onClick={logout}>Sign out</DropdownMenuItem></DropdownMenuContent></DropdownMenu><button className="mentorship-menu-toggle" aria-label="Toggle navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X /> : <Menu />}</button></div></header>
+    <aside className={`mentorship-sidebar ${mobileOpen ? 'is-open' : ''}`}><Link className="mentor-sidebar-identity" to="/mentor/profile"><Portrait name={name} src={avatar} /><span><strong>{name}</strong><small>Mentor</small></span></Link><nav aria-label="Mentor navigation">{mentorNavigation.map(item => <Link key={item.label} to={item.to} onClick={() => setMobileOpen(false)} className={item.to === location.pathname || item.to === '/dashboard' && location.pathname === '/mentor/dashboard' ? 'active' : ''} aria-current={item.to === location.pathname || item.to === '/dashboard' && location.pathname === '/mentor/dashboard' ? 'page' : undefined}><item.icon size={23} />{item.label}{item.label === 'Messages' && unreadCount > 0 && <span className="mentor-unread">{unreadCount > 99 ? '99+' : unreadCount}</span>}</Link>)}</nav><div className="mentorship-invite"><GraduationCap size={50} /><h3>Mentor, Inspire,<br />Make an Impact</h3><p>Guide, support and empower the next generation of leaders.</p><button onClick={() => setInviteOpen(true)}>Refer a Mentee <ArrowRight size={17} /></button></div></aside>
+    <main className="mentorship-main"><div className="mentorship-breadcrumb"><Link to="/dashboard" aria-label="Dashboard"><Home size={18} /></Link><ChevronRight size={14} /><span>{pageTitle}</span></div><div className="mentorship-page-heading"><div><h1><Users size={32} />{pageTitle}</h1><p>Track your mentees, sessions, progress and impact on {platform.platform_name}.</p></div><Button asChild><Link to="/mentor/sessions?action=create"><Plus className="mr-2" size={20} />Schedule Session</Link></Button></div><div className="mentorship-mobile-search"><Search size={18} /><Input aria-label="Search dashboard on mobile" placeholder="Search dashboard…" value={search} onChange={event => setSearch(event.target.value)} /></div>
+    {query.isPending ? <DashboardSkeleton statCount={4} /> : query.isError ? <section className="mentorship-panel" role="alert"><h2>We couldn’t load your dashboard</h2><p className="my-3">Check your connection and try again.</p><Button onClick={() => query.refetch()}>Try again</Button></section> : data && <>
+      <div className="mentor-dashboard-stats">{[
+        { label: 'My Mentees', value: data.stats.mentees, icon: Users, color: 'purple', to: '/mentor/mentees' },
+        { label: 'Sessions This Month', value: data.dashboard.sessions_this_month, icon: CalendarDays, color: 'blue', to: '/mentor/sessions' },
+        { label: 'Mentor Goals in Progress', value: data.stats.active_goals, icon: Target, color: 'green', to: '/mentor/mentorship#mentor-goals' },
+        { label: 'Mentor Goals Completed', value: data.stats.completed_goals, icon: Trophy, color: 'amber', to: '/mentor/mentorship#mentor-impact' },
+      ].map(stat => <Link key={stat.label} to={stat.to} className={`mentor-dashboard-stat ${stat.color}`}><span><stat.icon size={38} /></span><div><strong>{stat.value.toLocaleString()}</strong><p>{stat.label}</p></div></Link>)}</div>
+      <div className="mentor-dashboard-middle"><Panel title="Mentees Session Completion" icon={Zap} action={<select aria-label="Report period" className="mentor-period" value={months} onChange={event => setMonths(Number(event.target.value))}><option value={3}>Last 3 Months</option><option value={6}>Last 6 Months</option></select>}><div className="mentor-chart-summary"><strong>{progress === null ? '—' : `${progress}%`}</strong><span>Sessions completed</span></div><div className="mentor-progress-chart" role="img" aria-label={`Session completion over the last ${months} months. ${chart.map(row => `${row.label}: ${row.progress === null ? 'no sessions' : `${row.progress}%`}`).join('. ')}`}><ResponsiveContainer width="100%" height="100%"><AreaChart data={chart} margin={{ top: 12, right: 20, left: 0, bottom: 0 }}><defs><linearGradient id="mentor-progress-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8425fb" stopOpacity={0.32} /><stop offset="100%" stopColor="#8425fb" stopOpacity={0.04} /></linearGradient></defs><CartesianGrid stroke="#eee8fa" vertical={false} /><XAxis dataKey="label" tickLine={false} axisLine={false} /><YAxis domain={[0, 100]} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} width={48} /><Tooltip formatter={value => [`${value}%`, 'Completed']} /><Area type="monotone" dataKey="progress" stroke="#7819fa" strokeWidth={3} fill="url(#mentor-progress-fill)" dot={{ r: 5, fill: '#7819fa', stroke: '#fff', strokeWidth: 2 }} connectNulls={false} /></AreaChart></ResponsiveContainer></div><p className="mentorship-progress-note">Completed sessions as a share of non-cancelled bookings scheduled in each month. Months without bookings have no percentage.</p></Panel><Panel title={report ? 'Report Summary' : 'Upcoming Sessions'} icon={CalendarDays} action={viewAll('/mentor/sessions')}>{report ? <div className="mentor-report-summary"><p><strong>{completed}</strong> completed of <strong>{scheduled}</strong> sessions in this period</p><p>{data.stats.hours} total hours mentored</p><p>{data.stats.rating ?? '—'} / 5 average rating · {data.stats.review_count} reviews</p><Button variant="outline" onClick={downloadReport}><Download size={16} className="mr-2" />Download CSV</Button></div> : <>{upcoming.slice(0, 3).map(session => <Link className="mentor-session-link" key={session.id} to={`/mentor/sessions/${session.id}`}><span className="mentor-row-icon"><Users size={25} /></span><div><h3>{session.service?.title || 'Mentorship session'}</h3><p><CalendarDays size={14} />{dateLabel(session.scheduledAt)}</p><small>With {session.mentee?.name || 'your mentee'}</small></div><ChevronRight size={18} /></Link>)}{!upcoming.length && <p className="mentor-empty">{search ? 'No upcoming sessions match your search.' : 'Confirmed upcoming sessions will appear here.'}</p>}<p className="mentorship-progress-note">Times shown in {data.dashboard.timezone}.</p></>}</Panel></div>
+      {report ? <Panel title="Monthly Session Report" icon={CalendarDays}><div className="overflow-x-auto"><table className="mentor-report-table"><thead><tr><th>Month</th><th>Scheduled</th><th>Completed</th><th>Completion</th></tr></thead><tbody>{chart.map(row => <tr key={row.month}><td>{row.month}</td><td>{row.sessions}</td><td>{row.completed}</td><td>{row.progress === null ? '—' : `${row.progress}%`}</td></tr>)}</tbody></table></div></Panel> : <div className="mentor-dashboard-bottom" hidden={activityPage}><Panel title={`My Mentees (${data.stats.mentees})`} icon={Users} action={viewAll('/mentor/mentees')}>{mentees.slice(0, 3).map(mentee => <Link key={mentee.id} to={`/mentor/mentees/${mentee.id}`} className="mentorship-mentee-row"><Portrait name={mentee.name} src={mentee.avatar} /><div className="mentorship-mentee-name"><h3>{mentee.name}</h3><p>{[mentee.grade, mentee.school].filter(Boolean).join(' · ') || `${mentee.completed_sessions} sessions completed`}</p></div><div className="mentorship-progress-group"><div className="mentorship-progress"><span style={{ width: `${mentee.progress}%` }} /></div><strong>{mentee.progress}%</strong></div></Link>)}{!mentees.length && <p className="mentor-empty">{search ? 'No mentees match your search.' : 'Assigned mentees and learners who book with you will appear here.'}</p>}<p className="mentorship-progress-note">Progress reflects sessions completed with you.</p></Panel><Panel title="Recent Activities" icon={Zap} action={viewAll('/mentor/activities')}>{activities.slice(0, 3).map(activity => <Link key={activity.id} to={activity.to} className="mentor-activity"><span className="mentor-row-icon">{activity.kind === 'resource' ? <BookOpen /> : activity.kind === 'goal' ? <Target /> : <CalendarDays />}</span><div><h3>{activity.title}</h3><time dateTime={activity.at}>{dateLabel(activity.at)}</time></div></Link>)}{!activities.length && <p className="mentor-empty">{search ? 'No activities match your search.' : 'Your recent session, goal and resource updates will appear here.'}</p>}</Panel><Panel title="Quick Actions" icon={Zap} className="mentor-quick-actions"><Link to="/mentor/sessions?action=create"><CalendarDays />Schedule a Session<ChevronRight /></Link><button onClick={() => setInviteOpen(true)}><Users />Invite a Mentee<ChevronRight /></button><Link to="/mentor/mentorship?tab=resources&action=share"><BookOpen />Share a Resource<ChevronRight /></Link><Link to="/mentor/mentorship?action=goal#mentor-goals"><Target />Create a Goal<ChevronRight /></Link><Link to="/mentor/reports"><Zap />View Progress Report<ChevronRight /></Link></Panel></div>}
+      {activityPage && <Panel title="All Recent Activities" icon={Zap}>{activities.map(activity => <Link className="mentor-activity" key={activity.id} to={activity.to}><div><h3>{activity.title}</h3><time dateTime={activity.at}>{dateLabel(activity.at)}</time></div><ArrowRight size={18} /></Link>)}{!activities.length && <p className="mentor-empty">No recent activities.</p>}</Panel>}
+    </>}
+    </main>
+    <Dialog open={inviteOpen} onOpenChange={setInviteOpen}><DialogContent><DialogHeader><DialogTitle>Invite a mentee</DialogTitle><DialogDescription>Share your public profile so a learner can request a session. Administrators manage direct mentee assignments.</DialogDescription></DialogHeader><Label htmlFor="mentor-invite-link">Your mentor profile</Label><Input id="mentor-invite-link" value={profileLink} readOnly onFocus={event => event.target.select()} /><div className="flex gap-3"><Button onClick={copyInvite}>Copy profile link</Button><Button variant="outline" asChild><Link to={`/mentors/${user.id}`}>View public profile</Link></Button></div></DialogContent></Dialog>
+  </div>;
 }

@@ -1,3 +1,7 @@
+import MentorSessions from './pages/MentorSessions';
+import MentorSessionDetails from './pages/MentorSessionDetails';
+import MentorMentees from './pages/MentorMentees';
+import MentorMenteeDetails from './pages/MentorMenteeDetails';
 import AdminPlans from './pages/AdminPlans';
 import AdminPayments from './pages/AdminPayments';
 import Invoice from './pages/Invoice';
@@ -175,6 +179,13 @@ const App = () => (
                       
                       {/* Auth required routes */}
                       <Route path="/dashboard" element={<Dashboard />} />
+                      <Route path="/mentor/sessions" element={<MentorSessions />} />
+                      <Route path="/mentor/sessions/:id" element={<MentorSessionDetails />} />
+                      <Route path="/mentor/mentees" element={<MentorMentees />} />
+                      <Route path="/mentor/mentees/:id" element={<MentorMenteeDetails />} />
+                      <Route path="/mentor/dashboard" element={<Dashboard />} />
+                      <Route path="/mentor/reports" element={<Dashboard />} />
+                      <Route path="/mentor/activities" element={<Dashboard />} />
                       <Route path="/events" element={<Events />} />
                       <Route path="/mentee/events" element={<Events />} />
                       <Route path="/my-achievements" element={<MyAchievements />} />

@@ -14,6 +14,12 @@ export interface MentorshipMentee {
 export interface MentorGoal { id: number; title: string; completed: boolean }
 export interface MentorshipResource { id: number; title: string; url: string }
 export interface MentorshipSummary {
+  dashboard: {
+    timezone: string;
+    sessions_this_month: number;
+    months: { month: string; label: string; sessions: number; completed: number; progress: number | null }[];
+    activities: { id: string; kind: 'session' | 'goal' | 'resource'; title: string; at: string; to: string }[];
+  };
   mentor: User;
   stats: {
     mentees: number;

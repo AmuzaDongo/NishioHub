@@ -7,13 +7,11 @@ class Api::V1::MentorshipController < ApplicationController
       mentee: [:profile, :mentee_profile],
       mentor: [:profile, { mentor_profile: :skills }, :services, :mentor_reviews]
     ).order(:scheduled_at).to_a
-    connected = bookings.reject { |booking| booking.status == "cancelled" }
-    assigned = User.where(id: MenteeProfile.where(assigned_mentor_id: current_user.id).select(:user_id)).merge(User.with_role('mentee')).includes(:profile, :mentee_profile).to_a
-    grouped = connected.group_by(&:mentee_id)
-    mentees = (connected.map(&:mentee) + assigned).uniq(&:id)
+    mentees = MentorMenteeQuery.new(current_user).summary_rows
     completed = bookings.select { |booking| booking.status == "completed" }
     reviews = current_user.mentor_reviews
     render json: {
+      dashboard: dashboard_report(bookings),
       mentor: MentorSerializer.new(current_user).as_json,
       stats: {
         mentees: mentees.size,
@@ -24,17 +22,7 @@ class Api::V1::MentorshipController < ApplicationController
         rating: reviews.average(:rating)&.round(1)&.to_f,
         review_count: reviews.size
       },
-      mentees: mentees.map do |mentee|
-        id = mentee.id
-        sessions = grouped.fetch(id, [])
-        finished = sessions.count { |session| session.status == "completed" }
-        {
-          id: id, name: mentee.full_name, avatar: mentee.profile&.profile_picture,
-          school: mentee.mentee_profile&.school, grade: mentee.mentee_profile&.grade,
-          completed_sessions: finished, total_sessions: sessions.size,
-          progress: sessions.empty? ? 0 : (finished * 100.0 / sessions.size).round
-        }
-      end,
+      mentees: mentees,
       sessions: bookings.map { |booking| BookingSerializer.new(booking).as_json },
       programmes: current_user.services.active.order(:title).map { |service| ServiceSerializer.new(service).as_json },
       goals: current_user.mentor_goals.kept.order(:created_at).as_json(only: %i[id title completed]),
@@ -61,5 +49,34 @@ class Api::V1::MentorshipController < ApplicationController
   def destroy_resource
     current_user.mentorship_resources.find(params[:id]).destroy!
     head :no_content
+  end
+
+  private
+
+  def dashboard_report(bookings)
+    zone = Time.find_zone!(SystemSetting.config['timezone'].presence || 'Africa/Kampala')
+    now = Time.current.in_time_zone(zone)
+    connected = bookings.reject { |booking| booking.status == 'cancelled' }
+    months = 6.times.map do |index|
+      first = now.beginning_of_month - (5 - index).months
+      rows = connected.select { |booking| booking.scheduled_at.in_time_zone(zone).between?(first, first.end_of_month) }
+      completed = rows.count { |booking| booking.status == 'completed' }
+      { month: first.strftime('%Y-%m'), label: first.strftime('%b'), sessions: rows.size,
+        completed: completed, progress: rows.empty? ? nil : (completed * 100.0 / rows.size).round }
+    end
+    activities = bookings.map do |booking|
+      { id: "session-#{booking.id}", kind: 'session', title: "Session #{booking.status}: #{booking.session_title.presence || booking.service.title}",
+        at: booking.updated_at.iso8601, to: "/mentor/sessions/#{booking.id}" }
+    end
+    activities += current_user.mentor_goals.kept.order(updated_at: :desc).limit(6).map do |goal|
+      { id: "goal-#{goal.id}", kind: 'goal', title: "Goal #{goal.completed ? 'completed' : 'updated'}: #{goal.title}",
+        at: goal.updated_at.iso8601, to: '/mentor/mentorship#mentor-goals' }
+    end
+    activities += current_user.mentorship_resources.order(created_at: :desc).limit(6).map do |resource|
+      { id: "resource-#{resource.id}", kind: 'resource', title: "Resource added: #{resource.title}",
+        at: resource.created_at.iso8601, to: '/mentor/mentorship?tab=resources' }
+    end
+    { timezone: zone.name, sessions_this_month: connected.count { |booking| booking.scheduled_at.in_time_zone(zone).between?(now.beginning_of_month, now.end_of_month) },
+      months: months, activities: activities.sort_by { |activity| activity[:at] }.reverse.first(12) }
   end
 end

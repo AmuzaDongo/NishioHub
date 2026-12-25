@@ -62,6 +62,34 @@ class Api::V1::MentorshipControllerTest < ActionDispatch::IntegrationTest
     assert_equal [service.id], body["programmes"].map { |programme| programme["id"] }
   end
 
+  test "dashboard report is scoped to the mentor and uses real monthly session completion" do
+    travel_to Time.zone.local(2026, 12, 20, 12) do
+      service = create_service(mentor: @mentor)
+      other_service = create_service(mentor: @other)
+      create_booking(service: service, mentor: @mentor, mentee: @mentee, status: 'completed', scheduled_at: 3.days.ago)
+      create_booking(service: service, mentor: @mentor, mentee: @mentee, status: 'confirmed', scheduled_at: 2.days.from_now)
+      create_booking(service: service, mentor: @mentor, mentee: @mentee, status: 'cancelled', scheduled_at: 1.day.ago)
+      create_booking(service: other_service, mentor: @other, mentee: @mentee, status: 'completed', scheduled_at: 1.day.ago)
+      @mentor.mentor_goals.create!(title: 'Support my learners')
+      @other.mentor_goals.create!(title: 'Confidential other mentor goal')
+      @mentor.mentorship_resources.create!(title: 'My teaching notes', url: 'https://example.com/notes')
+      @other.mentorship_resources.create!(title: 'Confidential other mentor resource', url: 'https://example.com/private')
+      get '/api/v1/me/mentorship', headers: auth_headers(@mentor)
+      assert_response :ok
+      report = response.parsed_body.fetch('dashboard')
+      assert_equal 'Africa/Kampala', report['timezone']
+      assert_equal 2, report['sessions_this_month']
+      assert_equal 6, report['months'].size
+      assert_equal ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'], report['months'].map { |month| month['month'] }
+      assert_nil report['months'].first['progress']
+      assert_equal 50, report['months'].last['progress']
+      assert_equal 1, report['months'].last['completed']
+      assert_equal %w[goal resource session], report['activities'].map { |activity| activity['kind'] }.uniq.sort
+      assert report['activities'].all? { |activity| activity['to'].start_with?('/mentor/mentorship', '/mentor/sessions/') }
+      refute_includes response.body, 'Confidential other mentor'
+    end
+  end
+
   test "goals persist and updates are scoped to owner" do
     post "/api/v1/me/mentorship/goals", headers: auth_headers(@mentor), params: { goal: { title: "Guide five learners", user_id: @other.id } }, as: :json
     assert_response :created
