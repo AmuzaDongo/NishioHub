@@ -65,7 +65,7 @@ jobs:
           bundler-cache: true
           working-directory: nishioHub-api
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends imagemagick
-      - run: bin/rails db:migrate && bin/rails test
+      - run: bin/rails db:migrate && bin/rails zeitwerk:check && bin/rails test
         working-directory: nishioHub-api
   deploy:
     needs: [ui, api, deployment-config]
