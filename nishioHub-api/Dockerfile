@@ -3,25 +3,24 @@
 FROM ruby:3.3.6-slim
 
 # Install system dependencies
-# Install PostgreSQL 16 client
 RUN apt-get update -qq && \
     apt-get install -y --no-install-recommends \
-        curl ca-certificates && \
-    mkdir -p /usr/share/postgresql-common/pgdg && \
-    curl -fsSL \
-        https://www.postgresql.org/media/keys/ACCC4CF8.asc \
-        -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc && \
-    . /etc/os-release && \
-    echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
-        > /etc/apt/sources.list.d/pgdg.list && \
-    apt-get update -qq && \
-    apt-get install -y --no-install-recommends \
-        postgresql-client-16 && \
-    rm -rf /var/lib/apt/lists/*
-
-ENV PATH="/usr/lib/postgresql/16/bin:${PATH}"
-
-RUN pg_dump --version && pg_dump --version | grep -E ' 16\.'
+        build-essential \
+        git \
+        curl \
+        ca-certificates \
+        libpq-dev \
+        libyaml-dev \
+        libssl-dev \
+        libffi-dev \
+        libxml2-dev \
+        libxslt1-dev \
+        zlib1g-dev \
+        pkg-config \
+        imagemagick \
+        libvips \
+        postgresql-client \
+        && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
