@@ -107,6 +107,10 @@ export default function MyMentorshipPage() {
   if (authLoading) return <PageLoader label="Loading your mentorship…"/>;
   if (!user) return <Navigate to="/login" replace />;
   if (!hasRole(user, "mentor")) return <Navigate to="/dashboard" replace />;
+  if (['sessions', 'requests'].includes(tab)) {
+    const destination = params.get('session') ? `/mentor/sessions/${encodeURIComponent(params.get('session')!)}` : `/mentor/sessions${tab === 'requests' ? '?tab=scheduled' : ''}`;
+    return <Navigate to={destination} replace />;
+  }
   const data = query.data;
   const mentor = data?.mentor;
   const name = mentor?.name || user.full_name;

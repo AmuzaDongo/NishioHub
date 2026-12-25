@@ -16,7 +16,7 @@ export interface MentorSessionList {
 }
 export interface MentorSessionOptions { mentees: { id: number; name: string }[]; programs: { id: number; title: string }[]; categories: { id: number; name: string }[]; timezone: string }
 export interface MentorSessionNote { id: number; body: string; created_at: string; updated_at: string; lock_version: number }
-export interface MentorSessionAttendee { id: number; user_id: number; name: string; avatar: string | null; attended: boolean | null; recorded_at: string | null }
+export interface MentorSessionAttendee { id: number; user_id: number; name: string; avatar: string | null; can_view?: boolean; attended: boolean | null; recorded_at: string | null }
 export type MentorSessionSectionItem = MentorSessionAttendee | MentorSessionNote | SessionAsset | SessionFeedback;
 const path = (id: number) => `/mentor/sessions/${id}`;
 export const getMentorSessions = async (params: MentorSessionFilters) => (await api.get<MentorSessionList>('/mentor/sessions', { params })).data;

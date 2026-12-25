@@ -9,7 +9,7 @@ class Api::V1::MentorSessionsController < ApplicationController
     query = MentorSessionQuery.new(current_user, params)
     total = query.filtered.count
     rows = query.ordered.limit(size).offset((page - 1) * size).to_a
-    render json: query.report.merge(items: rows.map { |booking| query.row(booking) }, meta: meta(total, size),
+    render json: query.report.merge(items: query.rows(rows), meta: meta(total, size),
       programs: PlatformProgram.where(id: current_user.mentor_bookings.select(:platform_program_id)).order(:title).as_json(only: %i[id title]),
       capabilities: { schedule: SystemSetting.config['matching_enabled'] && current_user.is_active? }, timezone: SystemSetting.config['timezone'])
   end
@@ -62,6 +62,8 @@ class Api::V1::MentorSessionsController < ApplicationController
       items = scope.includes(user: [:profile, avatar_attachment: :blob]).order(:id).limit(20).offset((page - 1) * 20).map do |person|
         { id: person.id, user_id: person.user_id, name: person.user.full_name, avatar: person.user.avatar_url, attended: person.attended, recorded_at: person.recorded_at&.iso8601 }
       end
+      visible_ids = MentorMenteeQuery.new(current_user).base.where(users: { id: items.map { |person| person[:user_id] } }).pluck('users.id')
+      items.each { |person| person[:can_view] = visible_ids.include?(person[:user_id]) }
     when 'materials', 'recordings'
       scope = booking.session_assets.active.where(kind: params[:section] == 'materials' ? 'material' : 'recording')
       scope = scope.where('title ILIKE ?', term) if text.present?
@@ -215,7 +217,7 @@ class Api::V1::MentorSessionsController < ApplicationController
     raise Administration::Rejected.new('This item changed. Reload before saving.', :conflict) unless value.to_s.match?(/\A\d+\z/) && value.to_i == item.lock_version
   end
   def validate_upload!(file, types, limit)
-    unless file.is_a?(ActionDispatch::Http::UploadedFile) && file.size.positive? && file.size <= limit && types.include?(Marcel::MimeType.for(file.tempfile, name: file.original_filename))
+    unless file.is_a?(ActionDispatch::Http::UploadedFile) && file.size.positive? && file.size <= limit && types.include?(Marcel::MimeType.for(file.tempfile))
       raise Administration::Rejected.new('Choose a supported file within the upload limit', :unprocessable_entity)
     end
   end

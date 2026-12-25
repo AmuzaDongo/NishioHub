@@ -77,6 +77,7 @@ class Api::V1::MentorSessionsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [@learner.id, @second.id].sort, booking.booking_participants.pluck(:user_id).sort
     assert_equal ['Choose two practical next steps'], booking.objectives
     assert_equal 2, body['attendees']
+    assert EmailDelivery.where(event: 'session_updated', source_type: 'Booking', source_id: booking.id, user: @second).exists?
     assert_equal @mentor.id, booking.service.mentor_id
     refute booking.service.is_active?
     post ROOT, headers: @headers, params: { session: draft(mentor_id: @other.id, scheduled_at: 7.days.from_now.iso8601) }, as: :json
@@ -149,7 +150,7 @@ class Api::V1::MentorSessionsControllerTest < ActionDispatch::IntegrationTest
     [true, false, nil].each do |value|
       patch "#{ROOT}/#{@booking.id}/participants/#{person.id}", headers: @headers, params: { attendance: { attended: value, updated_at: version(@booking) } }, as: :json
       assert_response :no_content
-      assert_equal value, person.reload.attended
+      value.nil? ? assert_nil(person.reload.attended) : assert_equal(value, person.reload.attended)
     end
     patch "#{ROOT}/#{@booking.id}/participants/#{person.id}", headers: @headers, params: { attendance: { attended: true, updated_at: stale } }, as: :json
     assert_response :conflict
@@ -183,6 +184,20 @@ class Api::V1::MentorSessionsControllerTest < ActionDispatch::IntegrationTest
     refute item.reload.is_active?
     post "#{ROOT}/#{@booking.id}/assets", headers: @headers, params: { asset: { kind: 'material', title: 'Bad URL', url: 'javascript:alert(1)' } }, as: :json
     assert_response :unprocessable_entity
+  end
+
+  test 'banner upload persists bytes and rejects invalid files without removing the previous banner' do
+    file = Rack::Test::UploadedFile.new(file_fixture('branding.png'), 'image/png')
+    patch "#{ROOT}/#{@booking.id}/cover", headers: @headers, params: { cover: { file: file, updated_at: version(@booking) } }
+    assert_response :ok
+    assert @booking.reload.cover.attached?
+    assert_equal File.binread(file_fixture('branding.png')), @booking.cover.download
+    assert body['cover'].present?
+    prior = @booking.cover.blob_id
+    bad = Rack::Test::UploadedFile.new(StringIO.new('not an image'), 'image/png', original_filename: 'invalid.png')
+    patch "#{ROOT}/#{@booking.id}/cover", headers: @headers, params: { cover: { file: bad, updated_at: version(@booking) } }
+    assert_response :unprocessable_entity
+    assert_equal prior, @booking.reload.cover.blob_id
   end
 
   test 'notes remain author scoped and learner feedback is read only for the mentor' do

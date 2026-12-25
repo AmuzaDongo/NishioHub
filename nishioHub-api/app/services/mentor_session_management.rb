@@ -48,6 +48,7 @@ module MentorSessionManagement
       booking.skip_participant_notifications = false
       booking.touch
       NotifyBookingParticipants.call(booking, revision: creating ? nil : booking.updated_at.iso8601(6))
+      notify_group_emails!(booking)
       Administration.audit!(actor, 'mentor.session_saved', booking, { participant_ids: ids, created: creating })
       booking.reload
     end
@@ -73,6 +74,7 @@ module MentorSessionManagement
         raise Administration::Rejected.new('Complete the session after its scheduled end', :unprocessable_entity)
       end
       booking.update!(status: value)
+      notify_group_emails!(booking)
       Administration.audit!(actor, 'mentor.session_status_updated', booking, { status: value })
       booking
     end
@@ -90,4 +92,12 @@ module MentorSessionManagement
       Administration.audit!(actor, 'mentor.session_attendance_updated', booking, { user_id: person.user_id, attended: value })
     end
   end
+
+  def self.notify_group_emails!(booking)
+    User.where(id: booking.booking_participants.select(:user_id), is_active: true).where.not(id: [booking.mentee_id, booking.mentor_id]).find_each do |recipient|
+      EmailDelivery.record!(event: 'session_updated', recipient: recipient.email, user: recipient, source: booking,
+        key: "session-#{booking.id}-#{booking.updated_at.to_f}-#{recipient.id}")
+    end
+  end
+
 end

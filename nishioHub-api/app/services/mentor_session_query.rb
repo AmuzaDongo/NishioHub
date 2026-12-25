@@ -6,12 +6,18 @@ class MentorSessionQuery
   def filtered = admin_query.filtered.where(mentor_id: @actor.id)
   def ordered = admin_query.ordered(filtered)
   def admin_query = @admin_query ||= AdminSessionQuery.new(@params.except(:mentor_id))
+  def rows(scope)
+    bookings = scope.to_a
+    serialized = AdminSessionQuery.rows(base.where(id: bookings.map(&:id))).index_by { |item| item[:id] }
+    bookings.map do |booking|
+      value = serialized.fetch(booking.id)
+      value.merge(total_price: booking.total_price.to_f, payment_status: booking.payment_status,
+        can_confirm: booking.status == 'pending' && booking.scheduled_at > Time.current && (booking.total_price.zero? || booking.payment_status == 'completed'),
+        can_complete: value[:can_complete] && (booking.total_price.zero? || booking.payment_status == 'completed'))
+    end
+  end
   def row(booking)
-    value = AdminSessionQuery.rows(base.where(id: booking.id)).first
-    raise ActiveRecord::RecordNotFound unless value
-    value.merge(total_price: booking.total_price.to_f, payment_status: booking.payment_status,
-      can_confirm: booking.status == 'pending' && booking.scheduled_at > Time.current && (booking.total_price.zero? || booking.payment_status == 'completed'),
-      can_complete: value[:can_complete] && (booking.total_price.zero? || booking.payment_status == 'completed'))
+    rows(base.where(id: booking.id)).first || raise(ActiveRecord::RecordNotFound)
   end
   def report
     now = Time.current.in_time_zone(SystemSetting.config['timezone'])
